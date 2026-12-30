@@ -6,7 +6,7 @@ Fecha: 2026-12-30. Basada solo en documentación: nada se ha probado todavía co
 
 ## 1. Alcance
 
-Una integración personalizada (`chint_nb2`, distribuida por HACS) para los gateways **SMG-WSR** y **SMG-ESR Open Protocol** y los NB2/NB2LE-ZT conectados a ellos. Todo va por MQTT, a través del broker que ya use Home Assistant.
+Una integración personalizada (`chint_nb2`, distribuida por el Marketplace de Home Assistant, antes HACS) para los gateways **SMG-WSR** y **SMG-ESR Open Protocol** y los NB2/NB2LE-ZT conectados a ellos. Todo va por MQTT, a través del broker que ya use Home Assistant.
 
 Fuera de alcance:
 
@@ -48,7 +48,7 @@ NB2 ──RS-485── SMG-WSR/ESR ──MQTT── broker ── integración m
 - **Alta**: automática al recibir `dev/gw/+/point/report`, o manual con el número de serie. Antes de crearla se comprueba que el gateway responde a `list/get`.
 - **Dispositivos**: el gateway y, colgando de él, cada interruptor. Los nuevos aparecen solos. Los que se quitan quedan no disponibles y el usuario puede borrarlos: no se borran solos porque el gateway vacía su lista mientras busca interruptores.
 - **Actualización**: push, más `point/get` periódico configurable (30 s por defecto) para las medidas, que el gateway solo envía cada 1-60 minutos.
-- **Versión mínima**: HA 2026.10, la versión con la que se prueba.
+- **Versión mínima**: HA 2026.10, comprobada en 2026.10.4 y 2026.12.4. La CI usa la 2026.12.
 
 ### Entidades por interruptor
 
@@ -100,7 +100,7 @@ Objetivo: cumplir las reglas **Gold** de la escala de calidad de HA (descubrimie
 | 0. Validación | Script que graba el tráfico MQTT y resuelve la sección 4 | Cada fila tiene respuesta |
 | 1. Núcleo | Protocolo, alta, `switch`, `lock`, sensores | Un WSR o ESR funciona de principio a fin |
 | 2. Completar | Eventos, botones, diagnósticos, reparaciones, altas y bajas dinámicas | Reglas Gold cubiertas |
-| 3. Publicación | Documentación y HACS | Instalable desde HACS |
+| 3. Publicación | Documentación y Marketplace | Instalable desde el Marketplace |
 
 ## Fuentes
 

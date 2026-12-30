@@ -6,20 +6,15 @@ from unittest.mock import patch
 
 from homeassistant.core import HomeAssistant
 import pytest
-from pytest_homeassistant_custom_component.common import (
+from pytest_homeassistant.common import (
     MockConfigEntry,
     async_fire_mqtt_message,
 )
-from pytest_homeassistant_custom_component.typing import MqttMockHAClient
+from pytest_homeassistant.typing import MqttMockHAClient
 
 from custom_components.chint_nb2.const import CONF_SERIAL, DOMAIN
 
 from .fake_gateway import GATEWAY, FakeGateway
-
-
-@pytest.fixture(autouse=True)
-def auto_enable_custom_integrations(enable_custom_integrations: None) -> None:
-    """Load the integration from this repository."""
 
 
 @pytest.fixture(autouse=True)

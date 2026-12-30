@@ -2,7 +2,7 @@
 
 Integración local para los interruptores inteligentes CHINT NB2 y NB2LE-ZT conectados a un gateway **SMG-WSR** o **SMG-ESR Open Protocol**. Funciona por MQTT con tu propio broker, sin nube.
 
-> **Versión inicial, sin probar con equipos reales.** Está hecha a partir de la documentación oficial y probada con un gateway simulado. Antes de confiar en ella, revisa la [lista de comprobación](#comprobación-con-equipos-reales).
+> **Versión beta, sin probar con equipos reales.** Está hecha a partir de la documentación oficial y probada con un gateway simulado. Antes de confiar en ella, revisa la [lista de comprobación](#comprobación-con-equipos-reales).
 >
 > No es un producto oficial de CHINT ni sustituye a las protecciones o a los procedimientos de seguridad eléctrica.
 
@@ -17,16 +17,25 @@ Integración local para los interruptores inteligentes CHINT NB2 y NB2LE-ZT cone
 
 ## Instalación
 
-Requisitos: Home Assistant 2026.10 o posterior, la integración MQTT configurada y un broker, como el complemento Mosquitto.
+Requisitos: Home Assistant 2026.10 o posterior (recomendado, 2026.12), la integración MQTT configurada y un broker, como el complemento Mosquitto.
 
 1. **Prepara el gateway.** Pulsa su botón 1 segundo, conéctate a la red wifi `SMG-OPEN-XXXX` y abre `http://192.168.4.1`:
    - En **Wi-Fi Setting** (solo WSR), los datos de tu red.
    - En **Cloud MQTT Setting**, la IP, el puerto y el usuario de tu broker, y tu zona horaria.
    - Pulsa **Auto Net** para que busque los interruptores y, al terminar, **Reboot**.
-2. **Instala la integración.** En HACS, añade este repositorio como repositorio personalizado de tipo *Integración* e instálalo. O copia `custom_components/chint_nb2` en la carpeta `custom_components` de tu configuración. Reinicia Home Assistant.
+2. **Instala la integración** con el Marketplace, que viene con Home Assistant desde la versión 2026.11:
+   - Ve a **Ajustes > Marketplace**. La primera vez tendrás que aceptar el aviso de que el contenido es de terceros.
+   - Pulsa **Añadir desde enlace** (arriba a la derecha) y pega `https://github.com/andresruizs/chint-nb2-hass`. Si te lo pide, conecta tu cuenta de GitHub.
+   - Abre **CHINT NB2** en la lista, instálala y reinicia Home Assistant.
+
+   En Home Assistant 2026.10 usa [HACS](https://hacs.xyz): añade la misma dirección como repositorio personalizado de tipo *Integración*. También puedes copiar `custom_components/chint_nb2` en la carpeta `custom_components` de tu configuración, pero tendrás que actualizarla a mano.
 3. **Añade el gateway.** Aparece solo en **Ajustes > Dispositivos y servicios** cuando envía su primer mensaje, normalmente en menos de 5 minutos. Si no, usa **Añadir integración > CHINT NB2** con su número de serie.
 
-Para quitarla, elimina la entrada en **Dispositivos y servicios** y después desinstálala en HACS. El gateway seguirá enviando datos al broker hasta que cambies su configuración.
+Para quitarla, elimina la entrada en **Dispositivos y servicios** y después desinstálala en el Marketplace. El gateway seguirá enviando datos al broker hasta que cambies su configuración.
+
+### Actualizaciones
+
+Las nuevas versiones aparecen en **Ajustes > Actualizaciones**. Para recibir también las betas, activa **Incluir versiones preliminares** en el menú de CHINT NB2 dentro del Marketplace.
 
 ## Qué ofrece
 

@@ -1,5 +1,6 @@
-# Same versions as Home Assistant 2026.10, which the test plugin does not pin
-habluetooth==7.1.2
+# Both versions must be the ones of the Home Assistant release to test with
+pytest-homeassistant==2026.12.4
+aiohasupervisor==0.11.0 # Needed by the MQTT integration
 mypy==2.5.0
-pytest-homeassistant-custom-component==0.13.375
+pytest-cov==7.1.0
 ruff==0.17.8
