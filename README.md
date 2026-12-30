@@ -137,4 +137,4 @@ El protocolo está en `custom_components/chint_nb2/gateway`, que no depende de H
 
 ## Licencia
 
-[MIT](LICENSE). CHINT es una marca de su titular; este proyecto no está afiliado a CHINT.
+El código tiene licencia [MIT](LICENSE). La marca y el logotipo de CHINT pertenecen a su titular, se usan con su permiso y no están incluidos en esa licencia.

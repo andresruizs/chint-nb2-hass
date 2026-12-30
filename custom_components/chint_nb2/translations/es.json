@@ -105,7 +105,7 @@
       "active_fault": {
         "name": "Fallo activo",
         "state": {
-          "none": "Ninguna",
+          "none": "Ninguno",
           "overvoltage": "Sobretensión",
           "undervoltage": "Subtensión",
           "leakage": "Fuga a tierra",
@@ -156,7 +156,7 @@
       "last_event": {
         "name": "Último evento",
         "state": {
-          "none": "Ninguna",
+          "none": "Ninguno",
           "overload": "Sobrecarga",
           "overvoltage": "Sobretensión",
           "undervoltage": "Subtensión",
