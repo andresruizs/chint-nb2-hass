@@ -23,6 +23,7 @@ async def async_get_config_entry_diagnostics(
             "options": dict(entry.options),
         },
         "last_update_success": coordinator.last_update_success,
+        "raw_values": coordinator.client.scale.raw,
         "gateway": async_redact_data(coordinator.gateway_values, TO_REDACT),
         "breakers": [
             {

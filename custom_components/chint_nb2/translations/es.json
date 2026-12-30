@@ -214,6 +214,11 @@
       "voltage_l3": {
         "name": "Tensión L3"
       }
+    },
+    "switch": {
+      "auto_reclose": {
+        "name": "Rearme automático"
+      }
     }
   },
   "exceptions": {
@@ -252,6 +257,10 @@
     "no_breakers": {
       "title": "El gateway CHINT no tiene interruptores",
       "description": "El gateway {serial} responde, pero no tiene interruptores registrados.\n\n1. Comprueba el cable entre el gateway y los interruptores.\n2. Pulsa el botón del gateway durante 1 segundo y conéctate a su red wifi SMG-OPEN.\n3. Abre {url} y pulsa **Auto Net**.\n\nEste aviso desaparece cuando el gateway encuentra los interruptores."
+    },
+    "reclosing_stopped": {
+      "title": "{name} sigue disparando",
+      "description": "El rearme automático ha cerrado {name} {attempts} veces y ha vuelto a disparar, así que se queda abierto.\n\nRevisa la instalación antes de cerrarlo. Este aviso desaparece cuando el interruptor se cierra."
     }
   }
 }

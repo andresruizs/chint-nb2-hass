@@ -60,14 +60,15 @@ class BreakerLock(BreakerEntity, LockEntity):
 
         It has to be open already, so that locking never cuts the power.
         """
-        await self.async_prepare_operation()
-        if self.breaker.closed is not False:
-            raise ServiceValidationError(
-                translation_domain=DOMAIN, translation_key="open_before_locking"
+        async with self.async_pause_reclosing():
+            await self.async_prepare_operation()
+            if self.breaker.closed is not False:
+                raise ServiceValidationError(
+                    translation_domain=DOMAIN, translation_key="open_before_locking"
+                )
+            await self.coordinator.async_operate(
+                self.breaker, Command.LOCK_OPEN, lambda breaker: breaker.locked is True
             )
-        await self.coordinator.async_operate(
-            self.breaker, Command.LOCK_OPEN, lambda breaker: breaker.locked is True
-        )
 
     @override
     async def async_unlock(self, **kwargs: Any) -> None:

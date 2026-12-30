@@ -4,14 +4,19 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any, Final, Self
 
-from .const import ChangeCause, EventCause, Point
+from .const import SCALE_FACTORS, ChangeCause, EventCause, Point
 
 type PointValue = float | int | str | None
 
 # "Pt" is declared as u32 in the point table while the register is signed, so
 # exported power would show up as a huge positive value.
-_POWER_SCALE = 0.1
-_POWER_WRAP = 2**32 * _POWER_SCALE
+_POWER_WRAP: Final[int] = 2**32
+_CONVERTED_POWER_WRAP = _POWER_WRAP * SCALE_FACTORS[Point.ACTIVE_POWER]
+
+# Values that can only be converted or raw, as no grid reaches the other reading.
+_CONVERTED_FREQUENCY = (40, 70)
+_RAW_FREQUENCY = (4000, 7000)
+_MIN_RAW_VOLTAGE = 1000
 
 # Voltages below this are noise of an unused input.
 _MIN_PHASE_VOLTAGE = 30
@@ -34,13 +39,50 @@ def _parse_value(key: str, value: Any) -> PointValue:
     """Return a usable value, or None if the gateway could not read it."""
     if isinstance(value, bool) or not isinstance(value, int | float | str):
         return None
-    if (
-        key == Point.ACTIVE_POWER
-        and isinstance(value, int | float)
-        and value >= _POWER_WRAP / 2
-    ):
-        return round(value - _POWER_WRAP, 1)
-    return value
+    if key != Point.ACTIVE_POWER or isinstance(value, str):
+        return value
+    power: float = value
+    if power >= _POWER_WRAP / 2:
+        return power - _POWER_WRAP
+    if power >= _CONVERTED_POWER_WRAP / 2:
+        return round(power - _CONVERTED_POWER_WRAP, 1)
+    return power
+
+
+@dataclass(slots=True)
+class PointScale:
+    """Find out if a gateway sends raw values or already converted ones.
+
+    The documents of CHINT are not clear about it. It is the same for all the
+    breakers of a gateway, so one with voltage is enough to know.
+    """
+
+    raw: bool | None = None
+
+    def observe(self, values: Mapping[str, PointValue]) -> None:
+        """Look for values that only make sense in one way."""
+        raw = converted = False
+        for key in SCALE_FACTORS.keys() & values.keys():
+            value = values[key]
+            if value is None or isinstance(value, str):
+                continue
+            # Registers are integers, so a fraction has already been converted.
+            if value != int(value):
+                converted = True
+            elif key == Point.FREQUENCY:
+                raw |= _RAW_FREQUENCY[0] <= value <= _RAW_FREQUENCY[1]
+                converted |= _CONVERTED_FREQUENCY[0] <= value <= _CONVERTED_FREQUENCY[1]
+            elif key in (Point.VOLTAGE_A, Point.VOLTAGE_B, Point.VOLTAGE_C):
+                raw |= value >= _MIN_RAW_VOLTAGE
+        if raw != converted:
+            self.raw = raw
+
+    def convert(self, key: str, value: PointValue) -> PointValue:
+        """Return a value in its unit, or None if it is not possible to know."""
+        factor = SCALE_FACTORS.get(key)
+        if factor is None or not value or isinstance(value, str) or self.raw is False:
+            return value
+        return None if self.raw is None else round(value * factor, 3)
 
 
 @dataclass(frozen=True, slots=True)
@@ -79,7 +121,9 @@ class Breaker:
     hardware: str | None = None
     online: bool = False
     values: dict[str, PointValue] = field(default_factory=dict)
+    """Values as the gateway sends them. Use `get` to have them in their unit."""
     three_phase: bool = False
+    scale: PointScale = field(default_factory=PointScale)
 
     @classmethod
     def from_payload(cls, data: Any) -> Self | None:
@@ -106,6 +150,7 @@ class Breaker:
         for key, value in update.values.items():
             if value is not None or key in self.values:
                 self.values[key] = value
+        self.scale.observe(update.values)
         if any(
             (voltage := self.number(point)) is not None
             and voltage >= _MIN_PHASE_VOLTAGE
@@ -113,9 +158,13 @@ class Breaker:
         ):
             self.three_phase = True
 
+    def get(self, point: Point) -> PointValue:
+        """Return a value in its unit."""
+        return self.scale.convert(point, self.values.get(point))
+
     def number(self, point: Point) -> float | int | None:
         """Return a numeric value."""
-        value = self.values.get(point)
+        value = self.get(point)
         return None if isinstance(value, str) else value
 
     def flag(self, point: Point) -> bool | None:
@@ -132,6 +181,11 @@ class Breaker:
     def locked(self) -> bool | None:
         """Return if remote closing is locked."""
         return self.flag(Point.REMOTE_LOCK)
+
+    @property
+    def lock_prevents_closing(self) -> bool:
+        """Return if the breaker is locked open, or may be."""
+        return Point.REMOTE_LOCK in self.values and self.locked is not False
 
     @property
     def manual_mode(self) -> bool | None:

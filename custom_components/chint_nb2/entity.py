@@ -1,6 +1,7 @@
 """Base entities for the CHINT NB2 integration."""
 
-from collections.abc import Callable, Sequence
+from collections.abc import AsyncGenerator, Callable, Sequence
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 
 from homeassistant.core import callback
@@ -63,6 +64,17 @@ class BreakerEntity(CoordinatorEntity[ChintCoordinator]):
     def available(self) -> bool:
         """Return if the breaker is reachable."""
         return super().available and self.breaker.online
+
+    @asynccontextmanager
+    async def async_pause_reclosing(self) -> AsyncGenerator[None]:
+        """Keep the automatic reclosing from undoing an operation of the user."""
+        recloser = self.coordinator.reclosers[self.breaker.serial]
+        recloser.pause()
+        try:
+            yield
+        finally:
+            # A reading taken before the breaker moved may have resumed it.
+            recloser.pause()
 
     async def async_prepare_operation(self) -> None:
         """Read the state again, and raise if remote control is disabled."""

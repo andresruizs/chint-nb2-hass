@@ -1,6 +1,7 @@
 """Coordinator for the CHINT NB2 integration."""
 
 import asyncio
+from collections import defaultdict
 from collections.abc import Awaitable, Callable
 from datetime import timedelta
 import logging
@@ -27,6 +28,7 @@ from .gateway import (
     Point,
     PointValue,
 )
+from .reclosing import Recloser
 from .transport import async_create_client
 
 _LOGGER = logging.getLogger(__name__)
@@ -78,6 +80,7 @@ class ChintCoordinator(DataUpdateCoordinator[dict[str, Breaker]]):
         self.client = async_create_client(hass, self.serial, self._handle_report)
         self.breakers: dict[str, Breaker] = {}
         self.registered: set[str] = set()
+        self.reclosers: defaultdict[str, Recloser] = defaultdict(Recloser)
         self.gateway_values: dict[str, PointValue] = {}
         self._gateway_read = False
         self._synced: set[str] = set()
@@ -216,9 +219,13 @@ class ChintCoordinator(DataUpdateCoordinator[dict[str, Breaker]]):
         breaker: Breaker,
         command: Command,
         is_done: Callable[[Breaker], bool],
+        *,
+        is_wanted: Callable[[], bool] | None = None,
     ) -> None:
         """Send a command and wait until the breaker confirms the new state."""
-        await self.async_execute(self.client.send_command(breaker.serial, command))
+        await self.async_execute(
+            self.client.send_command(breaker.serial, command, is_wanted=is_wanted)
+        )
         for delay in CONFIRM_DELAYS:
             await asyncio.sleep(delay)
             await self.async_read_status(breaker)
@@ -228,11 +235,15 @@ class ChintCoordinator(DataUpdateCoordinator[dict[str, Breaker]]):
             translation_domain=DOMAIN, translation_key="not_confirmed"
         )
 
-    async def async_read_status(self, breaker: Breaker) -> None:
-        """Read the state of a breaker now, for an action of the user."""
+    async def async_read_status(
+        self, breaker: Breaker, extra: tuple[Point, ...] = ()
+    ) -> None:
+        """Read the state of a breaker now, before or after operating it."""
 
         async def read() -> None:
-            breaker.apply(await self.client.get_points(breaker.serial, STATUS_POINTS))
+            breaker.apply(
+                await self.client.get_points(breaker.serial, (*STATUS_POINTS, *extra))
+            )
 
         await self.async_execute(read())
         self.async_update_listeners()

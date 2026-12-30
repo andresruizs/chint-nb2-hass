@@ -17,5 +17,9 @@ class BreakerOfflineError(GatewayError):
     """The gateway cannot reach the device on the RS-485 bus."""
 
 
+class CommandCancelledError(GatewayError):
+    """The command was no longer wanted when its turn came."""
+
+
 class CommandRejectedError(GatewayError):
     """The gateway or the device refused to write a value."""

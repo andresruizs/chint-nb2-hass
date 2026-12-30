@@ -42,6 +42,11 @@
       "operations": {
         "default": "mdi:counter"
       }
+    },
+    "switch": {
+      "auto_reclose": {
+        "default": "mdi:restart-alert"
+      }
     }
   }
 }

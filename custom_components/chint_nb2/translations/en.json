@@ -214,6 +214,11 @@
       "voltage_l3": {
         "name": "Voltage L3"
       }
+    },
+    "switch": {
+      "auto_reclose": {
+        "name": "Automatic reclosing"
+      }
     }
   },
   "exceptions": {
@@ -252,6 +257,10 @@
     "no_breakers": {
       "title": "The CHINT gateway has no breakers",
       "description": "The gateway {serial} answers, but it has no breakers registered.\n\n1. Check the cable between the gateway and the breakers.\n2. Press the button of the gateway for 1 second and connect to its SMG-OPEN Wi-Fi network.\n3. Open {url} and select **Auto Net**.\n\nThis notice disappears when the gateway finds the breakers."
+    },
+    "reclosing_stopped": {
+      "title": "{name} keeps tripping",
+      "description": "Automatic reclosing closed {name} {attempts} times and it tripped again, so it stays open.\n\nCheck the installation before closing it. This notice disappears when the breaker is closed."
     }
   }
 }

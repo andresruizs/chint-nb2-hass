@@ -20,10 +20,11 @@ from .const import (
 )
 from .exceptions import (
     BreakerOfflineError,
+    CommandCancelledError,
     CommandRejectedError,
     GatewayTimeoutError,
 )
-from .models import Breaker, DeviceUpdate, PointValue
+from .models import Breaker, DeviceUpdate, PointScale, PointValue
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -59,6 +60,7 @@ class GatewayClient:
         self._on_report = on_report
         self._timeout = request_timeout
         self._base = f"{TOPIC_PREFIX}/{serial}"
+        self.scale = PointScale()
         # The RS-485 bus handles one request at a time.
         self._lock = asyncio.Lock()
         self._pending: tuple[str, str, asyncio.Future[dict[str, Any]]] | None = None
@@ -120,6 +122,7 @@ class GatewayClient:
                 break
             for device in devices:
                 if breaker := Breaker.from_payload(device):
+                    breaker.scale = self.scale
                     breakers[breaker.serial] = breaker
             offset += len(devices)
             total = page.get("mxcnt")
@@ -150,9 +153,19 @@ class GatewayClient:
                 break
         return DeviceUpdate(serial, online, values)
 
-    async def send_command(self, serial: str, command: Command) -> None:
-        """Send a command to a breaker."""
-        await self.set_point(serial, Point.CONTROL, command)
+    async def send_command(
+        self,
+        serial: str,
+        command: Command,
+        *,
+        is_wanted: Callable[[], bool] | None = None,
+    ) -> None:
+        """Send a command to a breaker.
+
+        If given, `is_wanted` is checked right before sending it, as it may have
+        waited for other requests.
+        """
+        await self._set(serial, Point.CONTROL, command, is_wanted)
 
     async def set_point(self, serial: str, point: Point, value: int) -> None:
         """Write a point and check that the gateway accepted it."""
@@ -170,9 +183,17 @@ class GatewayClient:
         async with self._lock:
             await self._publish(topic, payload)
 
-    async def _set(self, serial: str, key: str, value: int) -> None:
+    async def _set(
+        self,
+        serial: str,
+        key: str,
+        value: int,
+        is_wanted: Callable[[], bool] | None = None,
+    ) -> None:
         """Write a value and check the answer."""
-        answer = await self._request("point/set", _set_body(serial, key, value))
+        answer = await self._request(
+            "point/set", _set_body(serial, key, value), is_wanted
+        )
         update = _find_update(answer, serial)
         if update is not None and update.online is False:
             raise BreakerOfflineError(f"{serial} is offline")
@@ -188,10 +209,17 @@ class GatewayClient:
         )
         return f"{self._base}/{action}", payload, msgid
 
-    async def _request(self, action: str, body: dict[str, Any]) -> dict[str, Any]:
+    async def _request(
+        self,
+        action: str,
+        body: dict[str, Any],
+        is_wanted: Callable[[], bool] | None = None,
+    ) -> dict[str, Any]:
         """Publish a request and wait for its answer."""
         topic, payload, msgid = self._build(action, body)
         async with self._lock:
+            if is_wanted and not is_wanted():
+                raise CommandCancelledError(f"{action} is no longer wanted")
             future: asyncio.Future[dict[str, Any]] = (
                 asyncio.get_running_loop().create_future()
             )

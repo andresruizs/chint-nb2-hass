@@ -319,4 +319,4 @@ class BreakerSensor(BreakerEntity, SensorEntity):
     def native_value(self) -> float | str | datetime | None:
         """Return the value of the sensor."""
         description = self.entity_description
-        return description.value_fn(self.breaker.values.get(description.points[0]))
+        return description.value_fn(self.breaker.get(description.points[0]))

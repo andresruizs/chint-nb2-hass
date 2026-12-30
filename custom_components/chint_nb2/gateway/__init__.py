@@ -16,6 +16,7 @@ from .const import (
 )
 from .exceptions import (
     BreakerOfflineError,
+    CommandCancelledError,
     CommandRejectedError,
     GatewayConnectionError,
     GatewayError,
@@ -31,6 +32,7 @@ __all__ = [
     "BreakerOfflineError",
     "ChangeCause",
     "Command",
+    "CommandCancelledError",
     "CommandRejectedError",
     "DeviceUpdate",
     "EventCause",

@@ -68,7 +68,7 @@ Fases B y C solo en trifásicos. Reactiva, aparente, fuga, y potencia y factor d
 1. **Nunca se desbloquea de forma implícita.** Los ejemplos de Chint envían "desbloquear" (`Ctrl 3`) antes de cada maniobra. Copiarlo permitiría que una automatización cerrara un circuito bloqueado por mantenimiento. Si está bloqueado, la orden falla con un mensaje claro.
 2. **Estado confirmado, no optimista**: el interruptor cambia en HA cuando el equipo lo confirma.
 3. **Solo se bloquea un interruptor ya abierto**, para que bloquear no corte la corriente.
-4. **Sin reintentos automáticos de cierre**, ni rearme tras disparo.
+4. **Rearme automático solo si el usuario lo activa** en cada interruptor: tres intentos, y nunca tras fuga, cortocircuito, test, apertura voluntaria o causa desconocida.
 5. **En modo MANUAL** el equipo anula el control remoto: la orden se rechaza y se explica por qué.
 6. **Credenciales**: el protocolo permite leer por MQTT la contraseña del Wi-Fi y la del broker. No se piden nunca, se ocultan en los diagnósticos y se recomienda un usuario MQTT propio por gateway con permisos solo sobre `dev/gw/{did}/#`. La documentación no menciona TLS.
 
@@ -77,7 +77,7 @@ Fases B y C solo en trifásicos. Reactiva, aparente, fuga, y potencia y factor d
 | Tema | Qué dice la documentación | Plan |
 |---|---|---|
 | Raíz JSON de `point/report` | `point` en la tabla V1.9, `report` en una captura real | Aceptar ambas |
-| Escala de los valores | La potencia aparece como 0,1 W y como 0,01 W | Comparar con una carga conocida |
+| Escala de los valores | No está claro si llegan en bruto o convertidos (la integración lo detecta), y la potencia aparece como 0,1 W y como 0,01 W | Comparar con una carga conocida |
 | Signo de la potencia total | Sin signo en el gateway, con signo en el NB2 | Reinterpretarlo: afecta a circuitos con solar |
 | Ciclo de medidas | 1 min o 5 min según el documento | Leer `general_cycle` |
 | `RemoteLock` | El documento del NB2 marca ese bit como reservado | Comprobar que refleja el bloqueo; de él depende `lock` |

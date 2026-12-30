@@ -51,6 +51,21 @@ THREE_PHASE_VALUES: dict[str, Any] = {
 }
 
 
+RAW_FACTORS = {
+    **dict.fromkeys(("Ia", "Ib", "Ic"), 1000),
+    **dict.fromkeys(("Ua", "Ub", "Uc", "Fre", "PFt", "PFa", "PFb", "PFc"), 100),
+    **dict.fromkeys(("Pa", "Pb", "Pc", "Pt", "Qt", "St"), 10),
+}
+
+
+def to_raw(values: dict[str, Any]) -> dict[str, Any]:
+    """Return the values as they are in the registers of the breaker."""
+    return {
+        k: round(v * RAW_FACTORS[k]) if k in RAW_FACTORS else v
+        for k, v in values.items()
+    }
+
+
 class FakeGateway:
     """Answer the requests published to the gateway."""
 

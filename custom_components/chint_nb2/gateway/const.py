@@ -57,6 +57,36 @@ BREAKER_POINTS: Final[tuple[Point, ...]] = tuple(
 )
 
 
+# Factor column of the point table, for the points where it is not 1.
+SCALE_FACTORS: Final[dict[str, float]] = {
+    **dict.fromkeys((Point.CURRENT_A, Point.CURRENT_B, Point.CURRENT_C), 0.001),
+    **dict.fromkeys(
+        (
+            Point.VOLTAGE_A,
+            Point.VOLTAGE_B,
+            Point.VOLTAGE_C,
+            Point.FREQUENCY,
+            Point.POWER_FACTOR,
+            Point.POWER_FACTOR_A,
+            Point.POWER_FACTOR_B,
+            Point.POWER_FACTOR_C,
+        ),
+        0.01,
+    ),
+    **dict.fromkeys(
+        (
+            Point.ACTIVE_POWER,
+            Point.ACTIVE_POWER_A,
+            Point.ACTIVE_POWER_B,
+            Point.ACTIVE_POWER_C,
+            Point.REACTIVE_POWER,
+            Point.APPARENT_POWER,
+        ),
+        0.1,
+    ),
+}
+
+
 class GatewayPoint(StrEnum):
     """Data points of the gateway itself.
 

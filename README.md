@@ -45,6 +45,7 @@ Por cada interruptor:
 - **Bloqueo de mantenimiento**, que lo mantiene abierto.
 - **Medidas**: tensión, corriente, potencia, energía (válida para el panel de Energía), frecuencia y factor de potencia. En los trifásicos, tensión y corriente de cada fase.
 - **Evento de disparo** con su causa, para automatizaciones.
+- **Rearme automático**, opcional y desactivado por defecto. [Cómo funciona](#rearme-automático).
 - **Diagnóstico**: fallo activo, modo manual, bloqueo por tensión, último evento, última maniobra, número de maniobras y temperatura.
 - **Botones** para identificarlo (parpadea su LED) y sincronizar su reloj.
 
@@ -53,6 +54,20 @@ Del gateway: reiniciar y cambiar cada cuánto envía medidas (se aplica al reini
 Vienen desactivadas la corriente de fuga y los disparos por fuga, porque el gateway no indica qué modelos tienen diferencial y los demás siempre marcan cero. **Actívalas en los NB2LE.** También la potencia reactiva y aparente, y la potencia y el factor de potencia por fase.
 
 Los disparos y los cambios de estado llegan al momento. Las medidas se leen cada 30 segundos; puedes cambiarlo en las opciones de la integración.
+
+### Rearme automático
+
+Si lo activas en un interruptor, la integración vuelve a cerrarlo después de algunos disparos:
+
+- **Tres intentos como máximo**, a los 30 segundos, 1 minuto y 3 minutos de cada disparo. Si sigue disparando, se queda abierto y aparece un aviso en **Ajustes > Reparaciones**.
+- **La cuenta empieza de cero** tras 10 minutos cerrado sin disparar, o cuando lo cierras desde Home Assistant.
+- **Solo rearma** tras sobretensión, subtensión, sobrecarga, sobretemperatura, fallo de fase o frecuencia fuera de rango.
+- **Nunca rearma** tras una fuga, un cortocircuito, un test, una apertura voluntaria o una causa desconocida, ni si está bloqueado o en modo manual.
+- **Tampoco rearma** si ya estaba abierto cuando arrancó Home Assistant.
+
+Solo aparece en los interruptores que registran la causa de su última maniobra, porque en los demás un cortocircuito podría pasar inadvertido. Necesita que Home Assistant y el broker estén funcionando.
+
+> Actívalo solo donde un cierre inesperado no sea peligroso. No lo uses en circuitos con máquinas, ni en ninguno en el que alguien pueda estar trabajando.
 
 ### Ejemplo: aviso de disparo
 
@@ -75,14 +90,14 @@ actions:
 - **Nunca desbloquea un interruptor por su cuenta.** Si está bloqueado, o no se puede leer el bloqueo, la orden de cerrar falla. Hay que desbloquearlo expresamente.
 - **Solo bloquea un interruptor ya abierto**, para que bloquear no corte la corriente.
 - **Lee el estado antes de cada maniobra** y espera a que el interruptor confirme el cambio. Si no lo confirma, la acción da error.
-- **No cierra ni rearma** nada automáticamente.
+- **No cierra nada por su cuenta**, salvo que actives el [rearme automático](#rearme-automático).
 - El bloqueo remoto **no sustituye** a un bloqueo físico para trabajar en un circuito.
 - **Usa un usuario MQTT exclusivo** para el gateway, con permisos solo sobre `dev/gw/<número de serie>/#`. Quien pueda escribir ahí puede maniobrar los interruptores y leer la contraseña del wifi. La documentación del gateway no menciona cifrado TLS, así que no expongas el broker a internet.
 
 ## Limitaciones
 
 - Un gateway solo admite un broker. Para usarlo también con otra plataforma necesitas un puente entre brokers.
-- No se pueden ver ni cambiar los umbrales de protección, ni lanzar el test de fuga: el gateway no los ofrece.
+- No se pueden ver ni cambiar los umbrales de protección, ni lanzar el test de fuga: no están entre los datos que publica el gateway.
 - El calibre del interruptor no se muestra, porque el gateway solo da un código de modelo.
 - Hasta 16 interruptores por gateway, según el manual.
 
@@ -93,6 +108,7 @@ actions:
 | El gateway no aparece o no responde | Que use el mismo broker que Home Assistant. Su LED IoT parpadea despacio cuando está conectado |
 | "No tiene interruptores" | El cable de comunicación, y vuelve a pulsar **Auto Net** |
 | "Está en modo manual" | El selector MAN/AUTO del interruptor |
+| Tensión, corriente o potencia desconocidas | Algún interruptor tiene que tener tensión para saber en qué unidad envía los valores el gateway |
 | Horas de los eventos desconocidas o desplazadas | La zona horaria del gateway; después, pulsa **Sincronizar reloj** |
 
 Para informar de un error, adjunta los diagnósticos de la integración. No incluyen números de serie ni contraseñas.
@@ -101,10 +117,11 @@ Para informar de un error, adjunta los diagnósticos de la integración. No incl
 
 La documentación de CHINT es ambigua en estos puntos. Compruébalos primero **con un circuito sin cargas críticas**:
 
-- [ ] La tensión, la corriente y la potencia coinciden con las de un medidor. Si salen multiplicadas por 10, 100 o 1000, el gateway envía valores sin escalar.
+- [ ] La tensión, la corriente y la potencia coinciden con las de un medidor. La integración detecta si el gateway envía los valores en bruto o ya convertidos, pero conviene confirmarlo.
 - [ ] Abrir y cerrar funciona sin desbloquear antes.
 - [ ] Al bloquear, el estado pasa a bloqueado y el interruptor no se puede cerrar.
 - [ ] Al pulsar el botón de test de un NB2LE se genera el evento de disparo.
+- [ ] Tras un disparo, **Fallo activo** y **Última maniobra** muestran la misma causa. El rearme automático depende de las dos.
 - [ ] En circuitos con solar, la potencia exportada sale negativa.
 
 ## Desarrollo
