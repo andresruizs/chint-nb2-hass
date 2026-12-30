@@ -1,6 +1,7 @@
 {
   "domain": "chint_nb2",
   "name": "CHINT NB2",
+  "categories": ["plugs_switches", "energy.meters_monitoring"],
   "codeowners": ["@andresruizs"],
   "config_flow": true,
   "dependencies": ["mqtt"],

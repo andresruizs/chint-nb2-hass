@@ -108,3 +108,7 @@ ruff check . && ruff format --check . && mypy && pytest
 ```
 
 El protocolo está en `custom_components/chint_nb2/gateway`, que no depende de Home Assistant. Las decisiones de diseño y las fuentes están en [PROPUESTA.md](PROPUESTA.md).
+
+## Licencia
+
+[MIT](LICENSE). CHINT es una marca de su titular; este proyecto no está afiliado a CHINT.
