@@ -1,17 +1,20 @@
 """Config flow for the CHINT NB2 integration."""
 
+import asyncio
+from ipaddress import ip_address
 import re
 from typing import Any, override
 
-from homeassistant.components import mqtt
+from homeassistant.components import mqtt, network
 from homeassistant.config_entries import (
     SOURCE_RECONFIGURE,
     ConfigFlow,
     ConfigFlowResult,
     OptionsFlowWithReload,
 )
-from homeassistant.const import CONF_SCAN_INTERVAL, UnitOfTime
-from homeassistant.core import callback
+from homeassistant.const import CONF_PORT, CONF_SCAN_INTERVAL, UnitOfTime
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.selector import (
     NumberSelector,
     NumberSelectorConfig,
@@ -19,25 +22,71 @@ from homeassistant.helpers.selector import (
 )
 from homeassistant.helpers.service_info.mqtt import MqttServiceInfo
 import probatio as vol
+from yarl import URL
 
 from .const import (
     CONF_SERIAL,
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
+    GATEWAY_SETUP_URL,
     MAX_SCAN_INTERVAL,
     MIN_SCAN_INTERVAL,
 )
 from .coordinator import ChintConfigEntry
 from .gateway import GatewayError, serial_from_topic
-from .transport import async_probe
+from .transport import async_find_gateway, async_probe
 
 SERIAL_PATTERN = re.compile(r"[0-9A-Z]{20}")
 SERIAL_SCHEMA = vol.Schema({vol.Required(CONF_SERIAL): str})
+
+DEFAULT_MQTT_PORT = 1883
+MQTT_SETUP_PATH = "/config/integrations/dashboard/add?domain=mqtt"
 
 
 def _title(serial: str) -> str:
     """Return the name of a gateway."""
     return f"SMG {serial[-6:]}"
+
+
+def _is_reachable(host: str) -> bool:
+    """Return whether other devices of the network can use an address."""
+    try:
+        return not ip_address(host).is_loopback
+    except ValueError:
+        return "." in host and host != "homeassistant.local"
+
+
+def _is_ip(host: str) -> bool:
+    """Return whether a host is an IP address."""
+    try:
+        ip_address(host)
+    except ValueError:
+        return False
+    return True
+
+
+async def _async_broker_address(hass: HomeAssistant) -> dict[str, str]:
+    """Return the address of the broker as the gateway has to reach it.
+
+    Home Assistant often uses a name that only exists inside its own machine,
+    such as core-mosquitto. The gateway needs the IP address of that machine.
+    """
+    (entry, *_) = hass.config_entries.async_entries(mqtt.DOMAIN)
+    host: str = entry.data[mqtt.CONF_BROKER]
+    if not _is_reachable(host):
+        internal = URL(hass.config.internal_url or "").host or ""
+        host = (
+            internal
+            if _is_ip(internal) and _is_reachable(internal)
+            else await network.async_get_source_ip(hass)
+        )
+    # The gateway only documents plain MQTT, without TLS or WebSocket.
+    plain = (
+        mqtt.CONF_CERTIFICATE not in entry.data
+        and entry.data.get(mqtt.CONF_TRANSPORT, "tcp") == "tcp"
+    )
+    port = entry.data.get(CONF_PORT, DEFAULT_MQTT_PORT) if plain else DEFAULT_MQTT_PORT
+    return {"host": host, "port": str(port)}
 
 
 class ChintConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -46,6 +95,7 @@ class ChintConfigFlow(ConfigFlow, domain=DOMAIN):
     VERSION = 1
 
     _serial: str
+    _search: asyncio.Task[str | None] | None = None
 
     @staticmethod
     @callback
@@ -98,8 +148,84 @@ class ChintConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
+        """Ask how to add the gateway."""
+        if not await mqtt.async_wait_for_mqtt_client(self.hass):
+            return self._async_abort_without_mqtt()
+        return self.async_show_menu(
+            step_id="user", menu_options=["guide", "search", "serial"]
+        )
+
+    async def async_step_guide(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Explain how to connect the gateway to the broker."""
+        if user_input is not None:
+            return await self.async_step_search()
+        return self.async_show_form(
+            step_id="guide",
+            description_placeholders={
+                "url": GATEWAY_SETUP_URL,
+                **await _async_broker_address(self.hass),
+            },
+            last_step=False,
+        )
+
+    async def async_step_search(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Wait until a gateway appears."""
+        if self._search is None:
+            configured = self._async_current_ids(include_ignore=False)
+            discovered = [
+                serial
+                for flow in self._async_in_progress(include_uninitialized=True)
+                if (serial := flow["context"].get("unique_id"))
+                and serial not in configured
+            ]
+            self._search = self.hass.async_create_background_task(
+                async_find_gateway(self.hass, discovered, configured),
+                "chint_nb2 search",
+            )
+        if not self._search.done():
+            return self.async_show_progress(
+                step_id="search",
+                progress_action="search",
+                progress_task=self._search,
+            )
+        try:
+            serial = self._search.result()
+        except HomeAssistantError:
+            serial = None
+        self._search = None
+        if serial is None:
+            return self.async_show_progress_done(next_step_id="not_found")
+        self._serial = serial
+        return self.async_show_progress_done(next_step_id="found")
+
+    async def async_step_found(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Add the gateway that was found."""
+        # It has probably been discovered in the meantime.
+        await self.async_set_unique_id(self._serial, raise_on_progress=False)
+        self._abort_if_unique_id_configured()
+        return self.async_create_entry(
+            title=_title(self._serial), data={CONF_SERIAL: self._serial}
+        )
+
+    async def async_step_not_found(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Explain what to check when no gateway appears."""
+        return self.async_show_menu(
+            step_id="not_found", menu_options=["search", "guide", "serial"]
+        )
+
+    async def async_step_serial(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
         """Handle a gateway added by its serial number."""
-        return await self._async_step_serial("user", user_input)
+        return await self._async_step_serial("serial", user_input)
 
     async def async_step_reconfigure(
         self, user_input: dict[str, Any] | None = None
@@ -107,12 +233,20 @@ class ChintConfigFlow(ConfigFlow, domain=DOMAIN):
         """Handle the replacement of the gateway."""
         return await self._async_step_serial("reconfigure", user_input)
 
+    @callback
+    def _async_abort_without_mqtt(self) -> ConfigFlowResult:
+        """Explain that MQTT is needed first."""
+        return self.async_abort(
+            reason="mqtt_not_configured",
+            description_placeholders={"mqtt_url": MQTT_SETUP_PATH},
+        )
+
     async def _async_step_serial(
         self, step_id: str, user_input: dict[str, Any] | None
     ) -> ConfigFlowResult:
         """Ask for a serial number and check it."""
         if not await mqtt.async_wait_for_mqtt_client(self.hass):
-            return self.async_abort(reason="mqtt_not_configured")
+            return self._async_abort_without_mqtt()
 
         errors: dict[str, str] = {}
         if user_input is not None:

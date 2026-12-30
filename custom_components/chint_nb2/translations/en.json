@@ -3,7 +3,7 @@
     "abort": {
       "already_configured": "This gateway is already configured",
       "invalid_discovery_info": "The discovered device is not a CHINT gateway",
-      "mqtt_not_configured": "Set up the MQTT integration first, with the same broker the gateway uses"
+      "mqtt_not_configured": "Home Assistant needs MQTT to talk to the gateway.\n\n1. [Set up MQTT]({mqtt_url}). If it offers to install Mosquitto, accept: it is the easiest way.\n2. Add CHINT NB2 again.\n\nIf you had already set it up, check that it is connected."
     },
     "error": {
       "cannot_connect": "The gateway did not answer. Check that it is powered on and connected to the same MQTT broker as Home Assistant",
@@ -11,11 +11,34 @@
     },
     "flow_title": "{name}",
     "step": {
-      "confirm": {
-        "title": "CHINT gateway found",
-        "description": "Do you want to add the gateway with serial number {serial} and the breakers connected to it?"
-      },
       "user": {
+        "title": "Add a CHINT gateway",
+        "description": "Where are you?",
+        "menu_options": {
+          "guide": "Prepare a new gateway",
+          "search": "Search for a gateway that is ready",
+          "serial": "Enter the serial number"
+        },
+        "menu_option_descriptions": {
+          "guide": "We tell you what to enter in the gateway, step by step",
+          "search": "It is already connected to your network and to the MQTT broker",
+          "serial": "If it takes long to appear or you have several"
+        }
+      },
+      "guide": {
+        "title": "Prepare the gateway",
+        "description": "**Take a picture or a screenshot of this screen.** You will not see Home Assistant while you use the Wi-Fi of the gateway.\n\n1. Press the button of the gateway for 1 second. The red light will flash faster. A new one is already like that.\n2. Connect your phone or computer to the Wi-Fi **SMG-OPEN-XXXX** and open {url} in the browser.\n3. Only on the SMG-WSR: in **Wi-Fi Setting**, enter the name and password of your 2.4 GHz Wi-Fi. Press **Confirm**.\n4. In **Cloud MQTT Setting**, enter these values and press **Confirm**:\n   - **Broker Host**: `{host}`\n   - **Port**: `{port}`\n   - **ClientID**: any name, different on each gateway\n   - **UserName** and **PassWord**: those of a user of your MQTT broker. With Mosquitto, a Home Assistant user works; better one created only for this\n5. Press **Auto Net** to search for the breakers. The gateway restarts when it finishes. If you can still see its Wi-Fi, press **Reboot**.\n6. Go back to your Wi-Fi and continue here.\n\n**Broker Host** must be the IP address of your broker in your network. If you do not recognize the one shown, use the one of Home Assistant.\n\nIt does not matter if this window closes: the gateway will appear by itself in **Devices & services**."
+      },
+      "not_found": {
+        "title": "The gateway does not appear",
+        "description": "Look at the blue **IoT** light of the gateway:\n\n- **Flashes slowly** (1 second on, 1 off): it is connected to a broker. Check that it is the one Home Assistant uses.\n- **Flashes fast**: it has network, but does not reach the broker. Check **Broker Host**, **Port**, **UserName** and **PassWord**.\n- **Flashes very fast**: it has no network. Check the Wi-Fi, which has to be 2.4 GHz, or the cable.\n\nThe gateway sends data every 5 minutes, unless you changed it.",
+        "menu_options": {
+          "search": "Search again",
+          "guide": "See the steps again",
+          "serial": "Enter the serial number"
+        }
+      },
+      "serial": {
         "title": "Add a CHINT gateway",
         "description": "The gateway must already be connected to the MQTT broker of Home Assistant.",
         "data": {
@@ -24,6 +47,10 @@
         "data_description": {
           "serial": "Shown as Gateway SN in the configuration page of the gateway"
         }
+      },
+      "confirm": {
+        "title": "CHINT gateway found",
+        "description": "Do you want to add the gateway with serial number {serial} and the breakers connected to it?"
       },
       "reconfigure": {
         "title": "Replace the gateway",
@@ -35,6 +62,9 @@
           "serial": "Shown as Gateway SN in the configuration page of the gateway"
         }
       }
+    },
+    "progress": {
+      "search": "Searching for the gateway. It can take about 5 minutes since it restarts. It will be added when it appears."
     }
   },
   "options": {

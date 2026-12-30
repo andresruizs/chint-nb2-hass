@@ -1,16 +1,25 @@
 """Connect the gateway client with the MQTT integration."""
 
 import asyncio
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from typing import Final
 
 from homeassistant.components import mqtt
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 
-from .gateway import DeviceUpdate, GatewayClient, GatewayConnectionError
+from .gateway import (
+    DISCOVERY_TOPIC,
+    DeviceUpdate,
+    GatewayClient,
+    GatewayConnectionError,
+    GatewayError,
+    serial_from_topic,
+)
 
 SUBSCRIBE_TIMEOUT: Final = 10
+# Gateways publish their first report up to 5 minutes after they start.
+SEARCH_TIMEOUT: Final = 600
 _QOS: Final = 0
 
 
@@ -77,5 +86,47 @@ async def async_probe(hass: HomeAssistant, serial: str) -> None:
     unsubscribe = await async_subscribe(hass, client)
     try:
         await client.get_breakers()
+    finally:
+        unsubscribe()
+
+
+async def async_find_gateway(
+    hass: HomeAssistant,
+    candidates: Collection[str],
+    ignored: Collection[str | None],
+) -> str | None:
+    """Wait for a gateway that publishes a report and answers.
+
+    The candidates are checked first. Return None if there is none in time.
+    """
+    pending = dict.fromkeys(candidates)
+    arrived = asyncio.Event()
+
+    @callback
+    def message_received(message: mqtt.ReceiveMessage) -> None:
+        serial = serial_from_topic(message.topic)
+        if serial is not None and message.payload and serial not in ignored:
+            pending[serial] = None
+            arrived.set()
+
+    unsubscribe = await mqtt.async_subscribe(
+        hass, DISCOVERY_TOPIC, message_received, _QOS
+    )
+    try:
+        async with asyncio.timeout(SEARCH_TIMEOUT):
+            while True:
+                while pending:
+                    serial = next(iter(pending))
+                    try:
+                        await async_probe(hass, serial)
+                    except GatewayError:
+                        # Forget also the reports received in the meantime.
+                        del pending[serial]
+                    else:
+                        return serial
+                arrived.clear()
+                await arrived.wait()
+    except TimeoutError:
+        return None
     finally:
         unsubscribe()
