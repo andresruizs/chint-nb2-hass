@@ -6,11 +6,11 @@ Fecha: 2026-12-30. Basada solo en documentación: nada se ha probado todavía co
 
 ## 1. Alcance
 
-Una integración personalizada (`chint_nb2`, distribuida por el Marketplace de Home Assistant, antes HACS) para los gateways **SMG-WSR** y **SMG-ESR Open Protocol** y los NB2/NB2LE-ZT conectados a ellos. Todo va por MQTT, a través del broker que ya use Home Assistant.
+Una integración personalizada (`chint_nb2`, distribuida por el Marketplace de Home Assistant, antes HACS) para los gateways **SMG-WSR**, **SMG-ESR** y **SMG-WL1SR Open Protocol** y los NB2/NB2LE-ZT conectados a ellos. Todo va por MQTT, a través del broker que ya use Home Assistant.
 
 Fuera de alcance:
 
-- SMG-WL1SR, gateways Connecta y variantes SMG sin "open prot" en la referencia (protocolo privado de Chint).
+- Gateways Connecta y variantes SMG que no son Open Protocol (protocolo privado de Chint).
 - Conexión Modbus directa, y también las tramas Modbus en bruto que el gateway permite enviar por MQTT (`rs485/set`).
 - Otros equipos Modbus que se conecten al gateway.
 

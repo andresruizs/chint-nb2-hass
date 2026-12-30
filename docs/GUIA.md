@@ -6,7 +6,7 @@ Para conectar tus interruptores CHINT NB2 a Home Assistant sin conocimientos pre
 
 ## Antes de empezar
 
-- [ ] Los interruptores NB2 y el gateway **SMG-WSR** o **SMG-ESR** *Open Protocol*, instalados, cableados entre sí y con corriente.
+- [ ] Los interruptores NB2 y el gateway **SMG-WSR** o **SMG-ESR** *Open Protocol*, instalados, cableados entre sí y con corriente. El **SMG-WL1SR** *Open Protocol* también es compatible, pero se configura de otra forma: en el paso 3, conéctalo a tu MQTT según su manual y elige **Buscar un gateway ya preparado**.
 - [ ] Home Assistant 2026.11 o posterior. Lo ves en **Ajustes > Acerca de**.
 - [ ] Un móvil o un ordenador con wifi.
 - [ ] Con el SMG-WSR, el nombre y la contraseña de tu wifi **de 2,4 GHz**. Con el SMG-ESR, un cable de red hasta el router.

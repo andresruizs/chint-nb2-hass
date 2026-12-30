@@ -1,6 +1,6 @@
 # CHINT NB2 para Home Assistant
 
-Integración local para los interruptores inteligentes CHINT NB2 y NB2LE-ZT conectados a un gateway **SMG-WSR** o **SMG-ESR Open Protocol**. Funciona por MQTT con tu propio broker, sin nube.
+Integración local para los interruptores inteligentes CHINT NB2 y NB2LE-ZT conectados a un gateway **SMG-WSR**, **SMG-ESR** o **SMG-WL1SR Open Protocol**. Funciona por MQTT con tu propio broker, sin nube.
 
 > **Versión beta, sin probar con equipos reales.** Está hecha a partir de la documentación oficial y probada con un gateway simulado. Antes de confiar en ella, revisa la [lista de comprobación](#comprobación-con-equipos-reales).
 >
@@ -10,9 +10,9 @@ Integración local para los interruptores inteligentes CHINT NB2 y NB2LE-ZT cone
 
 | Equipo | Compatible |
 |---|---|
-| SMG-WSR y SMG-ESR con "open prot" en la referencia | Sí |
+| SMG-WSR, SMG-ESR y SMG-WL1SR *Open Protocol* ("open prot" u "OP" en la referencia) | Sí |
 | NB2-40ZT, NB2-80ZT, NB2LE-40ZT, NB2LE-80ZT | Sí, a través del gateway |
-| SMG sin "open prot", SMG-WL1SR, gateways Connecta | No |
+| SMG que no son *Open Protocol*, gateways Connecta | No |
 | Conexión Modbus directa, sin gateway | No |
 
 ## Instalación
@@ -31,6 +31,8 @@ Requisitos: Home Assistant 2026.10 o posterior (recomendado, 2026.12), la integr
 2. **Añade el gateway.** El asistente te dice qué escribir en él y lo añade cuando se conecta:
 
    [![Añadir CHINT NB2](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=chint_nb2)
+
+   Los pasos del asistente son los del SMG-WSR y el SMG-ESR. El SMG-WL1SR se configura de otra forma: conéctalo a tu broker según su manual y elige **Buscar un gateway ya preparado**.
 
    Si el gateway ya está conectado a tu broker, aparece solo en **Ajustes > Dispositivos y servicios**, normalmente en menos de 5 minutos.
 
