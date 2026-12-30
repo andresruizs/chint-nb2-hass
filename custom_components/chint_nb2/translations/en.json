@@ -1,0 +1,257 @@
+{
+  "config": {
+    "abort": {
+      "already_configured": "This gateway is already configured",
+      "invalid_discovery_info": "The discovered device is not a CHINT gateway",
+      "mqtt_not_configured": "Set up the MQTT integration first, with the same broker the gateway uses"
+    },
+    "error": {
+      "cannot_connect": "The gateway did not answer. Check that it is powered on and connected to the same MQTT broker as Home Assistant",
+      "invalid_serial": "The serial number has 20 digits or letters"
+    },
+    "flow_title": "{name}",
+    "step": {
+      "confirm": {
+        "title": "CHINT gateway found",
+        "description": "Do you want to add the gateway with serial number {serial} and the breakers connected to it?"
+      },
+      "user": {
+        "title": "Add a CHINT gateway",
+        "description": "The gateway must already be connected to the MQTT broker of Home Assistant.",
+        "data": {
+          "serial": "Serial number"
+        },
+        "data_description": {
+          "serial": "Shown as Gateway SN in the configuration page of the gateway"
+        }
+      },
+      "reconfigure": {
+        "title": "Replace the gateway",
+        "description": "Enter the serial number of the new gateway. The breakers keep their entities.",
+        "data": {
+          "serial": "Serial number"
+        },
+        "data_description": {
+          "serial": "Shown as Gateway SN in the configuration page of the gateway"
+        }
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "data": {
+          "scan_interval": "Polling interval"
+        },
+        "data_description": {
+          "scan_interval": "How often to read the measurements. Trips and changes of state arrive on their own"
+        }
+      }
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "fault": {
+        "name": "Fault"
+      },
+      "voltage_lock": {
+        "name": "Voltage lockout"
+      },
+      "manual_mode": {
+        "name": "Manual mode"
+      }
+    },
+    "button": {
+      "sync_time": {
+        "name": "Synchronize clock"
+      }
+    },
+    "event": {
+      "trip": {
+        "name": "Trip",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "button_test": "Test button",
+              "leakage": "Earth leakage",
+              "overfrequency": "Overfrequency",
+              "overload": "Overload",
+              "overtemperature": "Overtemperature",
+              "overvoltage": "Overvoltage",
+              "phase_failure": "Phase failure",
+              "power_limit": "Power limit",
+              "remote_test": "Remote test",
+              "short_circuit": "Short circuit",
+              "underfrequency": "Underfrequency",
+              "undervoltage": "Undervoltage",
+              "unknown": "Unknown cause",
+              "voltage_loss": "Loss of voltage"
+            }
+          }
+        }
+      }
+    },
+    "lock": {
+      "open_lock": {
+        "name": "Maintenance lock"
+      }
+    },
+    "number": {
+      "report_cycle": {
+        "name": "Report interval"
+      }
+    },
+    "sensor": {
+      "active_fault": {
+        "name": "Active fault",
+        "state": {
+          "none": "None",
+          "overvoltage": "Overvoltage",
+          "undervoltage": "Undervoltage",
+          "leakage": "Earth leakage",
+          "overload": "Overload",
+          "overtemperature": "Overtemperature",
+          "phase_failure": "Phase failure",
+          "overfrequency": "Overfrequency",
+          "underfrequency": "Underfrequency",
+          "button_test": "Test button",
+          "remote_test": "Remote test",
+          "power_limit": "Power limit"
+        }
+      },
+      "current_l1": {
+        "name": "Current L1"
+      },
+      "current_l2": {
+        "name": "Current L2"
+      },
+      "current_l3": {
+        "name": "Current L3"
+      },
+      "last_change": {
+        "name": "Last operation",
+        "state": {
+          "none": "None",
+          "manual_opening": "Manual opening",
+          "remote_opening": "Remote opening",
+          "overvoltage": "Overvoltage",
+          "undervoltage": "Undervoltage",
+          "phase_failure": "Phase failure",
+          "overload": "Overload",
+          "short_circuit": "Short circuit",
+          "overfrequency": "Overfrequency",
+          "underfrequency": "Underfrequency",
+          "overtemperature": "Overtemperature",
+          "leakage": "Earth leakage",
+          "button_test": "Test button",
+          "remote_test": "Remote test",
+          "manual_closing": "Manual closing",
+          "remote_closing": "Remote closing",
+          "reclosing": "Automatic reclosing"
+        }
+      },
+      "last_change_time": {
+        "name": "Last operation time"
+      },
+      "last_event": {
+        "name": "Last event",
+        "state": {
+          "none": "None",
+          "overload": "Overload",
+          "overvoltage": "Overvoltage",
+          "undervoltage": "Undervoltage",
+          "remote_opening": "Remote opening",
+          "leakage": "Earth leakage",
+          "phase_failure": "Phase failure",
+          "manual_opening": "Manual opening",
+          "overfrequency": "Overfrequency",
+          "underfrequency": "Underfrequency",
+          "overtemperature": "Overtemperature",
+          "voltage_loss": "Loss of voltage",
+          "button_test": "Test button",
+          "remote_test": "Remote test",
+          "power_limit": "Power limit"
+        }
+      },
+      "last_event_time": {
+        "name": "Last event time"
+      },
+      "leakage_current": {
+        "name": "Leakage current"
+      },
+      "leakage_trips": {
+        "name": "Leakage trips",
+        "unit_of_measurement": "trips"
+      },
+      "operations": {
+        "name": "Operations",
+        "unit_of_measurement": "operations"
+      },
+      "power_factor_l1": {
+        "name": "Power factor L1"
+      },
+      "power_factor_l2": {
+        "name": "Power factor L2"
+      },
+      "power_factor_l3": {
+        "name": "Power factor L3"
+      },
+      "power_l1": {
+        "name": "Power L1"
+      },
+      "power_l2": {
+        "name": "Power L2"
+      },
+      "power_l3": {
+        "name": "Power L3"
+      },
+      "voltage_l1": {
+        "name": "Voltage L1"
+      },
+      "voltage_l2": {
+        "name": "Voltage L2"
+      },
+      "voltage_l3": {
+        "name": "Voltage L3"
+      }
+    }
+  },
+  "exceptions": {
+    "breaker_offline": {
+      "message": "The gateway cannot reach the breaker"
+    },
+    "command_rejected": {
+      "message": "The breaker rejected the command"
+    },
+    "gateway_error": {
+      "message": "The request could not be sent to the gateway"
+    },
+    "gateway_timeout": {
+      "message": "The gateway did not answer in time"
+    },
+    "locked": {
+      "message": "The breaker is locked open, or its lock cannot be read. Check that nobody is working on the circuit and unlock it first"
+    },
+    "manual_mode": {
+      "message": "The breaker is in manual mode, which disables remote control. Set its selector to automatic"
+    },
+    "mqtt_unavailable": {
+      "message": "The MQTT broker is not available"
+    },
+    "not_confirmed": {
+      "message": "The command was sent, but the breaker did not confirm the change. Check its position"
+    },
+    "open_before_locking": {
+      "message": "Open the breaker before locking it"
+    },
+    "update_failed": {
+      "message": "Error communicating with gateway {serial}: {error}"
+    }
+  },
+  "issues": {
+    "no_breakers": {
+      "title": "The CHINT gateway has no breakers",
+      "description": "The gateway {serial} answers, but it has no breakers registered.\n\n1. Check the cable between the gateway and the breakers.\n2. Press the button of the gateway for 1 second and connect to its SMG-OPEN Wi-Fi network.\n3. Open {url} and select **Auto Net**.\n\nThis notice disappears when the gateway finds the breakers."
+    }
+  }
+}

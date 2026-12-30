@@ -1,0 +1,177 @@
+"""Simulated gateway that follows the MQTT communication table V1.9."""
+
+from collections.abc import Callable
+import json
+from typing import Any
+
+GATEWAY = "0107011547A400000001"
+SINGLE_PHASE = "01040333221204000009"
+THREE_PHASE = "01040339231028000109"
+
+SINGLE_PHASE_VALUES: dict[str, Any] = {
+    "error": 0,
+    "swStat": 1,
+    "VErrorLock": 0,
+    "RemoteLock": 0,
+    "model": 0,
+    "Ia": 4.996,
+    "Ib": 0,
+    "Ic": 0,
+    "Ua": 219.97,
+    "Ub": 0,
+    "Uc": 0,
+    "PFt": 0.99,
+    "Fre": 50.04,
+    "Id": 0,
+    "Pa": 1099.2,
+    "Pt": 1099.2,
+    "elec": 3185,
+    "TempChip": 27,
+    "EventR": 7,
+    "EventT": "2000-01-01 03:01:21",
+    "Life": 438,
+    "LeakLife": 0,
+}
+THREE_PHASE_VALUES: dict[str, Any] = {
+    **SINGLE_PHASE_VALUES,
+    "Ua": 227.01,
+    "Ub": 228.86,
+    "Uc": 227.9,
+    "Pb": 10,
+    "Pc": 20,
+    "PFa": 0.9,
+    "PFb": 0.9,
+    "PFc": 0.9,
+    "Relec": 100,
+    "Qt": 5,
+    "St": 1100,
+    "ChangeR": 101,
+    "ChangeT": "2026-12-01 10:00:00",
+    "LeakLife": 18,
+}
+
+
+class FakeGateway:
+    """Answer the requests published to the gateway."""
+
+    def __init__(self, send: Callable[[str, str], None]) -> None:
+        """Initialize the gateway."""
+        self._send = send
+        self.breakers = {
+            SINGLE_PHASE: dict(SINGLE_PHASE_VALUES),
+            THREE_PHASE: dict(THREE_PHASE_VALUES),
+        }
+        self.registered = [SINGLE_PHASE, THREE_PHASE]
+        self.offline: set[str] = set()
+        self.values: dict[str, Any] = {
+            "sver": "V1.3.0",
+            "hver": "V1.0.0",
+            "mac": "84:FC:E6:00:00:01",
+            "general_cycle": 1,
+        }
+        self.silent = False
+        self.silent_for: set[str] = set()
+        self.reject = False
+        self.stuck = False
+        self.written: list[tuple[str, str, Any]] = []
+        self.read: list[tuple[str, list[str]]] = []
+
+    def handle(self, topic: str, payload: str) -> None:
+        """Process a request."""
+        action = topic.removeprefix(f"dev/gw/{GATEWAY}/")
+        if self.silent or action == topic:
+            return
+        data = json.loads(payload)
+        if action == "list/get":
+            self._answer(action, data, {"list": self._list(data["list"])})
+        elif action in ("point/get", "point/set"):
+            device = data["point"]["devs"][0]
+            if device["did"] in self.silent_for:
+                return
+            operate = self._get if action == "point/get" else self._set
+            self._answer(action, data, {"point": {"devs": [operate(device)]}})
+
+    def report(self, serial: str, root: str = "report", **values: Any) -> None:
+        """Publish values without being asked."""
+        self.breakers.setdefault(serial, {}).update(values)
+        self.send(
+            "point/report",
+            {
+                "msgid": "4",
+                "time": 1733886832856,
+                root: {
+                    "devs": [
+                        {
+                            "did": serial,
+                            "online": 1,
+                            "points": [{"k": k, "v": v} for k, v in values.items()],
+                        }
+                    ]
+                },
+            },
+        )
+
+    def send(self, action: str, body: Any) -> None:
+        """Publish a message."""
+        payload = body if isinstance(body, str) else json.dumps(body)
+        self._send(f"dev/gw/{GATEWAY}/{action}", payload)
+
+    def _answer(self, action: str, request: dict[str, Any], body: Any) -> None:
+        self.send(f"{action}ack", {"msgid": request["msgid"], "time": 1, **body})
+
+    def _list(self, request: dict[str, int]) -> dict[str, Any]:
+        offset = request["offset"]
+        page = self.registered[offset : offset + request["cnt"]]
+        return {
+            "cnt": len(page),
+            "offset": offset,
+            "mxcnt": len(self.registered),
+            "devs": [
+                {
+                    "did": serial,
+                    "model": serial[:8],
+                    "type": "modbus",
+                    "sver": "V4.14",
+                    "hver": "V0.99",
+                }
+                for serial in page
+            ],
+        }
+
+    def _get(self, device: dict[str, Any]) -> dict[str, Any]:
+        serial = device["did"]
+        keys = [point["k"] for point in device["points"]]
+        self.read.append((serial, keys))
+        online = serial not in self.offline
+        values = self.values if serial == GATEWAY else self.breakers.get(serial, {})
+        return {
+            "did": serial,
+            "online": int(online),
+            "points": [
+                {"k": key if key in values else None, "v": values.get(key)}
+                if online
+                else {"k": key, "v": None}
+                for key in keys
+            ],
+        }
+
+    def _set(self, device: dict[str, Any]) -> dict[str, Any]:
+        serial = device["did"]
+        online = serial not in self.offline
+        points = []
+        for point in device["points"]:
+            key, value = point["k"], point["v"]
+            accepted = online and not self.reject
+            if accepted:
+                self.written.append((serial, key, value))
+                if key == "Ctrl" and not self.stuck:
+                    self.breakers[serial].update(
+                        {
+                            1: {"swStat": 0},
+                            2: {"swStat": 1},
+                            3: {"RemoteLock": 0},
+                            5: {"RemoteLock": 1},
+                        }.get(value, {})
+                    )
+            points.append({"k": key, "v": value if accepted else None})
+        return {"did": serial, "online": int(online), "points": points}

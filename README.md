@@ -1,0 +1,110 @@
+# CHINT NB2 para Home Assistant
+
+Integración local para los interruptores inteligentes CHINT NB2 y NB2LE-ZT conectados a un gateway **SMG-WSR** o **SMG-ESR Open Protocol**. Funciona por MQTT con tu propio broker, sin nube.
+
+> **Versión inicial, sin probar con equipos reales.** Está hecha a partir de la documentación oficial y probada con un gateway simulado. Antes de confiar en ella, revisa la [lista de comprobación](#comprobación-con-equipos-reales).
+>
+> No es un producto oficial de CHINT ni sustituye a las protecciones o a los procedimientos de seguridad eléctrica.
+
+## Equipos compatibles
+
+| Equipo | Compatible |
+|---|---|
+| SMG-WSR y SMG-ESR con "open prot" en la referencia | Sí |
+| NB2-40ZT, NB2-80ZT, NB2LE-40ZT, NB2LE-80ZT | Sí, a través del gateway |
+| SMG sin "open prot", SMG-WL1SR, gateways Connecta | No |
+| Conexión Modbus directa, sin gateway | No |
+
+## Instalación
+
+Requisitos: Home Assistant 2026.10 o posterior, la integración MQTT configurada y un broker, como el complemento Mosquitto.
+
+1. **Prepara el gateway.** Pulsa su botón 1 segundo, conéctate a la red wifi `SMG-OPEN-XXXX` y abre `http://192.168.4.1`:
+   - En **Wi-Fi Setting** (solo WSR), los datos de tu red.
+   - En **Cloud MQTT Setting**, la IP, el puerto y el usuario de tu broker, y tu zona horaria.
+   - Pulsa **Auto Net** para que busque los interruptores y, al terminar, **Reboot**.
+2. **Instala la integración.** En HACS, añade este repositorio como repositorio personalizado de tipo *Integración* e instálalo. O copia `custom_components/chint_nb2` en la carpeta `custom_components` de tu configuración. Reinicia Home Assistant.
+3. **Añade el gateway.** Aparece solo en **Ajustes > Dispositivos y servicios** cuando envía su primer mensaje, normalmente en menos de 5 minutos. Si no, usa **Añadir integración > CHINT NB2** con su número de serie.
+
+Para quitarla, elimina la entrada en **Dispositivos y servicios** y después desinstálala en HACS. El gateway seguirá enviando datos al broker hasta que cambies su configuración.
+
+## Qué ofrece
+
+Por cada interruptor:
+
+- **Interruptor** para abrir y cerrar.
+- **Bloqueo de mantenimiento**, que lo mantiene abierto.
+- **Medidas**: tensión, corriente, potencia, energía (válida para el panel de Energía), frecuencia y factor de potencia. En los trifásicos, tensión y corriente de cada fase.
+- **Evento de disparo** con su causa, para automatizaciones.
+- **Diagnóstico**: fallo activo, modo manual, bloqueo por tensión, último evento, última maniobra, número de maniobras y temperatura.
+- **Botones** para identificarlo (parpadea su LED) y sincronizar su reloj.
+
+Del gateway: reiniciar y cambiar cada cuánto envía medidas (se aplica al reiniciarlo).
+
+Vienen desactivadas la corriente de fuga y los disparos por fuga, porque el gateway no indica qué modelos tienen diferencial y los demás siempre marcan cero. **Actívalas en los NB2LE.** También la potencia reactiva y aparente, y la potencia y el factor de potencia por fase.
+
+Los disparos y los cambios de estado llegan al momento. Las medidas se leen cada 30 segundos; puedes cambiarlo en las opciones de la integración.
+
+### Ejemplo: aviso de disparo
+
+```yaml
+triggers:
+  - trigger: state
+    entity_id: event.nb2_000009_disparo
+    not_from: unavailable
+conditions:
+  - condition: template
+    value_template: "{{ trigger.to_state.state not in ['unknown', 'unavailable'] }}"
+actions:
+  - action: notify.notify
+    data:
+      message: "Ha saltado un interruptor: {{ trigger.to_state.attributes.event_type }}"
+```
+
+## Seguridad
+
+- **Nunca desbloquea un interruptor por su cuenta.** Si está bloqueado, o no se puede leer el bloqueo, la orden de cerrar falla. Hay que desbloquearlo expresamente.
+- **Solo bloquea un interruptor ya abierto**, para que bloquear no corte la corriente.
+- **Lee el estado antes de cada maniobra** y espera a que el interruptor confirme el cambio. Si no lo confirma, la acción da error.
+- **No cierra ni rearma** nada automáticamente.
+- El bloqueo remoto **no sustituye** a un bloqueo físico para trabajar en un circuito.
+- **Usa un usuario MQTT exclusivo** para el gateway, con permisos solo sobre `dev/gw/<número de serie>/#`. Quien pueda escribir ahí puede maniobrar los interruptores y leer la contraseña del wifi. La documentación del gateway no menciona cifrado TLS, así que no expongas el broker a internet.
+
+## Limitaciones
+
+- Un gateway solo admite un broker. Para usarlo también con otra plataforma necesitas un puente entre brokers.
+- No se pueden ver ni cambiar los umbrales de protección, ni lanzar el test de fuga: el gateway no los ofrece.
+- El calibre del interruptor no se muestra, porque el gateway solo da un código de modelo.
+- Hasta 16 interruptores por gateway, según el manual.
+
+## Problemas frecuentes
+
+| Síntoma | Qué revisar |
+|---|---|
+| El gateway no aparece o no responde | Que use el mismo broker que Home Assistant. Su LED IoT parpadea despacio cuando está conectado |
+| "No tiene interruptores" | El cable de comunicación, y vuelve a pulsar **Auto Net** |
+| "Está en modo manual" | El selector MAN/AUTO del interruptor |
+| Horas de los eventos desconocidas o desplazadas | La zona horaria del gateway; después, pulsa **Sincronizar reloj** |
+
+Para informar de un error, adjunta los diagnósticos de la integración. No incluyen números de serie ni contraseñas.
+
+## Comprobación con equipos reales
+
+La documentación de CHINT es ambigua en estos puntos. Compruébalos primero **con un circuito sin cargas críticas**:
+
+- [ ] La tensión, la corriente y la potencia coinciden con las de un medidor. Si salen multiplicadas por 10, 100 o 1000, el gateway envía valores sin escalar.
+- [ ] Abrir y cerrar funciona sin desbloquear antes.
+- [ ] Al bloquear, el estado pasa a bloqueado y el interruptor no se puede cerrar.
+- [ ] Al pulsar el botón de test de un NB2LE se genera el evento de disparo.
+- [ ] En circuitos con solar, la potencia exportada sale negativa.
+
+## Desarrollo
+
+Las pruebas necesitan Linux (o WSL/Docker) y Python 3.14:
+
+```bash
+pip install -r requirements_test.txt
+ruff check . && ruff format --check . && mypy && pytest
+```
+
+El protocolo está en `custom_components/chint_nb2/gateway`, que no depende de Home Assistant. Las decisiones de diseño y las fuentes están en [PROPUESTA.md](PROPUESTA.md).

@@ -1,0 +1,257 @@
+{
+  "config": {
+    "abort": {
+      "already_configured": "Este gateway ya está configurado",
+      "invalid_discovery_info": "El dispositivo descubierto no es un gateway de CHINT",
+      "mqtt_not_configured": "Configura antes la integración MQTT con el mismo broker que usa el gateway"
+    },
+    "error": {
+      "cannot_connect": "El gateway no ha respondido. Comprueba que está encendido y conectado al mismo broker MQTT que Home Assistant",
+      "invalid_serial": "El número de serie tiene 20 cifras o letras"
+    },
+    "flow_title": "{name}",
+    "step": {
+      "confirm": {
+        "title": "Gateway CHINT encontrado",
+        "description": "¿Quieres añadir el gateway con número de serie {serial} y los interruptores conectados a él?"
+      },
+      "user": {
+        "title": "Añadir un gateway CHINT",
+        "description": "El gateway debe estar ya conectado al broker MQTT de Home Assistant.",
+        "data": {
+          "serial": "Número de serie"
+        },
+        "data_description": {
+          "serial": "Aparece como Gateway SN en la página de configuración del gateway"
+        }
+      },
+      "reconfigure": {
+        "title": "Sustituir el gateway",
+        "description": "Escribe el número de serie del gateway nuevo. Los interruptores conservan sus entidades.",
+        "data": {
+          "serial": "Número de serie"
+        },
+        "data_description": {
+          "serial": "Aparece como Gateway SN en la página de configuración del gateway"
+        }
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "data": {
+          "scan_interval": "Intervalo de lectura"
+        },
+        "data_description": {
+          "scan_interval": "Cada cuánto se leen las medidas. Los disparos y los cambios de estado llegan solos"
+        }
+      }
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "fault": {
+        "name": "Fallo"
+      },
+      "voltage_lock": {
+        "name": "Bloqueo por tensión"
+      },
+      "manual_mode": {
+        "name": "Modo manual"
+      }
+    },
+    "button": {
+      "sync_time": {
+        "name": "Sincronizar reloj"
+      }
+    },
+    "event": {
+      "trip": {
+        "name": "Disparo",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "button_test": "Botón de test",
+              "leakage": "Fuga a tierra",
+              "overfrequency": "Sobrefrecuencia",
+              "overload": "Sobrecarga",
+              "overtemperature": "Sobretemperatura",
+              "overvoltage": "Sobretensión",
+              "phase_failure": "Fallo de fase",
+              "power_limit": "Límite de potencia",
+              "remote_test": "Test remoto",
+              "short_circuit": "Cortocircuito",
+              "underfrequency": "Subfrecuencia",
+              "undervoltage": "Subtensión",
+              "unknown": "Causa desconocida",
+              "voltage_loss": "Pérdida de tensión"
+            }
+          }
+        }
+      }
+    },
+    "lock": {
+      "open_lock": {
+        "name": "Bloqueo de mantenimiento"
+      }
+    },
+    "number": {
+      "report_cycle": {
+        "name": "Intervalo de envío"
+      }
+    },
+    "sensor": {
+      "active_fault": {
+        "name": "Fallo activo",
+        "state": {
+          "none": "Ninguna",
+          "overvoltage": "Sobretensión",
+          "undervoltage": "Subtensión",
+          "leakage": "Fuga a tierra",
+          "overload": "Sobrecarga",
+          "overtemperature": "Sobretemperatura",
+          "phase_failure": "Fallo de fase",
+          "overfrequency": "Sobrefrecuencia",
+          "underfrequency": "Subfrecuencia",
+          "button_test": "Botón de test",
+          "remote_test": "Test remoto",
+          "power_limit": "Límite de potencia"
+        }
+      },
+      "current_l1": {
+        "name": "Corriente L1"
+      },
+      "current_l2": {
+        "name": "Corriente L2"
+      },
+      "current_l3": {
+        "name": "Corriente L3"
+      },
+      "last_change": {
+        "name": "Última maniobra",
+        "state": {
+          "none": "Ninguna",
+          "manual_opening": "Apertura manual",
+          "remote_opening": "Apertura remota",
+          "overvoltage": "Sobretensión",
+          "undervoltage": "Subtensión",
+          "phase_failure": "Fallo de fase",
+          "overload": "Sobrecarga",
+          "short_circuit": "Cortocircuito",
+          "overfrequency": "Sobrefrecuencia",
+          "underfrequency": "Subfrecuencia",
+          "overtemperature": "Sobretemperatura",
+          "leakage": "Fuga a tierra",
+          "button_test": "Botón de test",
+          "remote_test": "Test remoto",
+          "manual_closing": "Cierre manual",
+          "remote_closing": "Cierre remoto",
+          "reclosing": "Rearme automático"
+        }
+      },
+      "last_change_time": {
+        "name": "Hora de la última maniobra"
+      },
+      "last_event": {
+        "name": "Último evento",
+        "state": {
+          "none": "Ninguna",
+          "overload": "Sobrecarga",
+          "overvoltage": "Sobretensión",
+          "undervoltage": "Subtensión",
+          "remote_opening": "Apertura remota",
+          "leakage": "Fuga a tierra",
+          "phase_failure": "Fallo de fase",
+          "manual_opening": "Apertura manual",
+          "overfrequency": "Sobrefrecuencia",
+          "underfrequency": "Subfrecuencia",
+          "overtemperature": "Sobretemperatura",
+          "voltage_loss": "Pérdida de tensión",
+          "button_test": "Botón de test",
+          "remote_test": "Test remoto",
+          "power_limit": "Límite de potencia"
+        }
+      },
+      "last_event_time": {
+        "name": "Hora del último evento"
+      },
+      "leakage_current": {
+        "name": "Corriente de fuga"
+      },
+      "leakage_trips": {
+        "name": "Disparos por fuga",
+        "unit_of_measurement": "disparos"
+      },
+      "operations": {
+        "name": "Maniobras",
+        "unit_of_measurement": "maniobras"
+      },
+      "power_factor_l1": {
+        "name": "Factor de potencia L1"
+      },
+      "power_factor_l2": {
+        "name": "Factor de potencia L2"
+      },
+      "power_factor_l3": {
+        "name": "Factor de potencia L3"
+      },
+      "power_l1": {
+        "name": "Potencia L1"
+      },
+      "power_l2": {
+        "name": "Potencia L2"
+      },
+      "power_l3": {
+        "name": "Potencia L3"
+      },
+      "voltage_l1": {
+        "name": "Tensión L1"
+      },
+      "voltage_l2": {
+        "name": "Tensión L2"
+      },
+      "voltage_l3": {
+        "name": "Tensión L3"
+      }
+    }
+  },
+  "exceptions": {
+    "breaker_offline": {
+      "message": "El gateway no puede comunicarse con el interruptor"
+    },
+    "command_rejected": {
+      "message": "El interruptor ha rechazado la orden"
+    },
+    "gateway_error": {
+      "message": "No se ha podido enviar la petición al gateway"
+    },
+    "gateway_timeout": {
+      "message": "El gateway no ha respondido a tiempo"
+    },
+    "locked": {
+      "message": "El interruptor está bloqueado en abierto o no se puede leer su bloqueo. Comprueba que nadie trabaja en el circuito y desbloquéalo antes"
+    },
+    "manual_mode": {
+      "message": "El interruptor está en modo manual, que anula el control remoto. Pon su selector en automático"
+    },
+    "mqtt_unavailable": {
+      "message": "El broker MQTT no está disponible"
+    },
+    "not_confirmed": {
+      "message": "La orden se ha enviado, pero el interruptor no ha confirmado el cambio. Comprueba su posición"
+    },
+    "open_before_locking": {
+      "message": "Abre el interruptor antes de bloquearlo"
+    },
+    "update_failed": {
+      "message": "Error al comunicar con el gateway {serial}: {error}"
+    }
+  },
+  "issues": {
+    "no_breakers": {
+      "title": "El gateway CHINT no tiene interruptores",
+      "description": "El gateway {serial} responde, pero no tiene interruptores registrados.\n\n1. Comprueba el cable entre el gateway y los interruptores.\n2. Pulsa el botón del gateway durante 1 segundo y conéctate a su red wifi SMG-OPEN.\n3. Abre {url} y pulsa **Auto Net**.\n\nEste aviso desaparece cuando el gateway encuentra los interruptores."
+    }
+  }
+}

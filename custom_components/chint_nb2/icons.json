@@ -1,0 +1,47 @@
+{
+  "entity": {
+    "binary_sensor": {
+      "manual_mode": {
+        "default": "mdi:hand-back-right-off",
+        "state": {
+          "on": "mdi:hand-back-right"
+        }
+      }
+    },
+    "button": {
+      "sync_time": {
+        "default": "mdi:clock-check"
+      }
+    },
+    "event": {
+      "trip": {
+        "default": "mdi:flash-alert"
+      }
+    },
+    "number": {
+      "report_cycle": {
+        "default": "mdi:timer-sync"
+      }
+    },
+    "sensor": {
+      "active_fault": {
+        "default": "mdi:alert-circle",
+        "state": {
+          "none": "mdi:check-circle"
+        }
+      },
+      "last_change": {
+        "default": "mdi:electric-switch"
+      },
+      "last_event": {
+        "default": "mdi:history"
+      },
+      "leakage_trips": {
+        "default": "mdi:counter"
+      },
+      "operations": {
+        "default": "mdi:counter"
+      }
+    }
+  }
+}
