@@ -44,6 +44,15 @@ class Point(StrEnum):
     CHIP_TEMPERATURE = "TempChip"
     EVENT_CAUSE = "EventR"
     EVENT_TIME = "EventT"
+    EVENT_VOLTAGE_A = "EUa"
+    EVENT_VOLTAGE_B = "EUb"
+    EVENT_VOLTAGE_C = "EUc"
+    EVENT_CURRENT_A = "EIa"
+    EVENT_CURRENT_B = "EIb"
+    EVENT_CURRENT_C = "EIc"
+    EVENT_LEAKAGE_CURRENT = "EId"
+    EVENT_FREQUENCY = "EFre"
+    EVENT_TEMPERATURE = "ETemp"
     OPERATIONS = "Life"
     LEAKAGE_TRIPS = "LeakLife"
 
@@ -52,14 +61,43 @@ class Point(StrEnum):
     SYNC_TIME = "CaliTime"
 
 
-BREAKER_POINTS: Final[tuple[Point, ...]] = tuple(
-    point for point in Point if point not in (Point.CONTROL, Point.SYNC_TIME)
+# What the breaker measured when it recorded the last event.
+EVENT_VALUES: Final[tuple[Point, ...]] = (
+    Point.EVENT_VOLTAGE_A,
+    Point.EVENT_VOLTAGE_B,
+    Point.EVENT_VOLTAGE_C,
+    Point.EVENT_CURRENT_A,
+    Point.EVENT_CURRENT_B,
+    Point.EVENT_CURRENT_C,
+    Point.EVENT_LEAKAGE_CURRENT,
+    Point.EVENT_FREQUENCY,
+    Point.EVENT_TEMPERATURE,
 )
+
+# The gateway looks for the lock in the wrong bit and always reports 0, so it is
+# read from the breaker itself. Checked with an NB2 with firmware V1.23.
+BREAKER_POINTS: Final[tuple[Point, ...]] = tuple(
+    point
+    for point in Point
+    if point not in (Point.CONTROL, Point.SYNC_TIME, Point.REMOTE_LOCK, *EVENT_VALUES)
+)
+STATUS_REGISTER: Final = 0x0020
+STATUS_LOCK_BIT: Final = 1 << 5
 
 
 # Factor column of the point table, for the points where it is not 1.
 SCALE_FACTORS: Final[dict[str, float]] = {
-    **dict.fromkeys((Point.CURRENT_A, Point.CURRENT_B, Point.CURRENT_C), 0.001),
+    **dict.fromkeys(
+        (
+            Point.CURRENT_A,
+            Point.CURRENT_B,
+            Point.CURRENT_C,
+            Point.EVENT_CURRENT_A,
+            Point.EVENT_CURRENT_B,
+            Point.EVENT_CURRENT_C,
+        ),
+        0.001,
+    ),
     **dict.fromkeys(
         (
             Point.VOLTAGE_A,
@@ -70,6 +108,10 @@ SCALE_FACTORS: Final[dict[str, float]] = {
             Point.POWER_FACTOR_A,
             Point.POWER_FACTOR_B,
             Point.POWER_FACTOR_C,
+            Point.EVENT_VOLTAGE_A,
+            Point.EVENT_VOLTAGE_B,
+            Point.EVENT_VOLTAGE_C,
+            Point.EVENT_FREQUENCY,
         ),
         0.01,
     ),
@@ -97,10 +139,27 @@ class GatewayPoint(StrEnum):
     FIRMWARE = "sver"
     HARDWARE = "hver"
     MAC = "mac"
+    IP_ADDRESS = "cur_ip_addr"
     REPORT_CYCLE = "general_cycle"
+    NETWORK_MODE = "net_switch_config"
+    BROKER_HOST = "mqtt_host_url"
+    TIME_ZONE = "time_zone"  # Not in the table
 
     # Write only
     RESTART = "reboot"
+
+
+class NetworkMode(IntEnum):
+    """Values of the network mode of the gateway."""
+
+    WIFI_WITH_MOBILE_BACKUP = 1
+    WIFI_ONLY = 2
+    MOBILE_ONLY = 4
+
+
+# The serial number starts with the product code. Every gateway accepts the modes
+# with 4G, so there is no other way to know which ones have it.
+MODELS_WITH_MOBILE: Final[dict[str, str]] = {"0107011B": "SMG-WL1SR"}
 
 
 class Command(IntEnum):

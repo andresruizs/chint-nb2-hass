@@ -2,7 +2,7 @@
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, tzinfo
 from enum import IntEnum
 from typing import Final, override
 
@@ -32,9 +32,18 @@ from .coordinator import ChintConfigEntry, ChintCoordinator
 from .entity import (
     BreakerEntity,
     BreakerEntityDescription,
+    GatewayEntity,
     async_add_breaker_entities,
 )
-from .gateway import Breaker, ChangeCause, EventCause, Fault, Point, PointValue
+from .gateway import (
+    Breaker,
+    ChangeCause,
+    EventCause,
+    Fault,
+    GatewayPoint,
+    Point,
+    PointValue,
+)
 
 PARALLEL_UPDATES = 0
 
@@ -59,14 +68,14 @@ def _enum_options(enum: type[IntEnum]) -> list[str]:
     return [item.name.lower() for item in enum]
 
 
-def _timestamp(value: PointValue) -> datetime | None:
-    """Convert a time of the breaker, which is local and has no time zone."""
+def _timestamp(value: PointValue, time_zone: tzinfo) -> datetime | None:
+    """Convert a time of the breaker, which does not say its time zone."""
     if not isinstance(value, str) or (parsed := dt_util.parse_datetime(value)) is None:
         return None
     if parsed.year < _FIRST_VALID_YEAR:
         return None
     if parsed.tzinfo is None:
-        parsed = parsed.replace(tzinfo=dt_util.get_default_time_zone())
+        parsed = parsed.replace(tzinfo=time_zone)
     return parsed
 
 
@@ -74,9 +83,7 @@ def _timestamp(value: PointValue) -> datetime | None:
 class ChintSensorDescription(BreakerEntityDescription, SensorEntityDescription):
     """Describe a sensor of a breaker."""
 
-    value_fn: Callable[[PointValue], float | str | datetime | None] = lambda value: (
-        value
-    )
+    value_fn: Callable[[PointValue], float | str | None] = lambda value: value
     three_phase_translation_key: str | None = None
     """Name to use when the breaker has more phases."""
 
@@ -251,7 +258,6 @@ SENSORS = (
         translation_key="last_event_time",
         points=(Point.EVENT_TIME,),
         device_class=SensorDeviceClass.TIMESTAMP,
-        value_fn=_timestamp,
         entity_category=EntityCategory.DIAGNOSTIC,
     ),
     ChintSensorDescription(
@@ -268,7 +274,6 @@ SENSORS = (
         translation_key="last_change_time",
         points=(Point.CHANGE_TIME,),
         device_class=SensorDeviceClass.TIMESTAMP,
-        value_fn=_timestamp,
         entity_category=EntityCategory.DIAGNOSTIC,
     ),
     ChintSensorDescription(
@@ -289,13 +294,33 @@ SENSORS = (
 )
 
 
+IP_ADDRESS = SensorEntityDescription(
+    key="ip_address",
+    translation_key="ip_address",
+    entity_category=EntityCategory.DIAGNOSTIC,
+)
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: ChintConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Set up the sensors."""
+    if GatewayPoint.IP_ADDRESS in entry.runtime_data.gateway_values:
+        async_add_entities([GatewayAddressSensor(entry.runtime_data, IP_ADDRESS)])
     async_add_breaker_entities(entry, async_add_entities, SENSORS, BreakerSensor)
+
+
+class GatewayAddressSensor(GatewayEntity, SensorEntity):
+    """Address of the gateway in the network."""
+
+    @property
+    @override
+    def native_value(self) -> str | None:
+        """Return the address."""
+        value = self.coordinator.gateway_values.get(GatewayPoint.IP_ADDRESS)
+        return value if isinstance(value, str) else None
 
 
 class BreakerSensor(BreakerEntity, SensorEntity):
@@ -319,4 +344,9 @@ class BreakerSensor(BreakerEntity, SensorEntity):
     def native_value(self) -> float | str | datetime | None:
         """Return the value of the sensor."""
         description = self.entity_description
+        if description.device_class is SensorDeviceClass.TIMESTAMP:
+            return _timestamp(
+                self.breaker.get(description.points[0]),
+                self.coordinator.gateway_time_zone,
+            )
         return description.value_fn(self.breaker.get(description.points[0]))

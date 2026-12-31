@@ -3,8 +3,9 @@
 import asyncio
 from collections import defaultdict
 from collections.abc import Awaitable, Callable
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 import logging
+import re
 from typing import Final
 
 from homeassistant.config_entries import ConfigEntry
@@ -13,6 +14,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from homeassistant.util import dt as dt_util
 
 from .const import CONF_SERIAL, DEFAULT_SCAN_INTERVAL, DOMAIN, GATEWAY_SETUP_URL
 from .gateway import (
@@ -29,6 +31,7 @@ from .gateway import (
     PointValue,
 )
 from .reclosing import Recloser
+from .schedules import ScheduleManager
 from .transport import async_create_client
 
 _LOGGER = logging.getLogger(__name__)
@@ -41,7 +44,6 @@ STATUS_POINTS: Final = (
     Point.FAULT,
     Point.SWITCH,
     Point.VOLTAGE_LOCK,
-    Point.REMOTE_LOCK,
     Point.MANUAL_MODE,
 )
 
@@ -50,6 +52,15 @@ ERROR_KEYS: Final[dict[type[GatewayError], str]] = {
     CommandRejectedError: "command_rejected",
     GatewayTimeoutError: "gateway_timeout",
 }
+
+# The only format that works in real gateways. They come with the time of China.
+_TIME_ZONE = re.compile(r"UTC([+-](?:\d|1[0-4]))")
+_FACTORY_UTC_OFFSET: Final = 8
+
+# Its address and its time zone may change.
+GATEWAY_READ_INTERVAL: Final = timedelta(minutes=10)
+# The search takes about a minute, and then the gateway restarts.
+SEARCH_DURATION: Final = timedelta(minutes=3)
 
 # Seconds to wait before each check that a command took effect.
 CONFIRM_DELAYS: Final = (1, 2, 3, 4)
@@ -82,13 +93,29 @@ class ChintCoordinator(DataUpdateCoordinator[dict[str, Breaker]]):
         self.registered: set[str] = set()
         self.reclosers: defaultdict[str, Recloser] = defaultdict(Recloser)
         self.gateway_values: dict[str, PointValue] = {}
-        self._gateway_read = False
+        self.schedules = ScheduleManager(hass, self)
+        self._gateway_read: datetime | None = None
+        self._gateway_answers = True
+        self._search_end: datetime | None = None
         self._synced: set[str] = set()
 
     @property
     def issue_id(self) -> str:
         """Return the id of the issue about a gateway without breakers."""
         return f"no_breakers_{self.config_entry.entry_id}"
+
+    @property
+    def is_searching(self) -> bool:
+        """Return if the gateway is searching for breakers, and its list is empty."""
+        return self._search_end is not None and dt_util.utcnow() < self._search_end
+
+    @property
+    def gateway_time_zone(self) -> timezone:
+        """Return the time zone of the gateway, which sets the clock of breakers."""
+        value = self.gateway_values.get(GatewayPoint.TIME_ZONE)
+        match = _TIME_ZONE.fullmatch(value) if isinstance(value, str) else None
+        offset = int(match[1]) if match else _FACTORY_UTC_OFFSET
+        return timezone(timedelta(hours=offset))
 
     async def _async_update_data(self) -> dict[str, Breaker]:
         """Read the breakers of the gateway."""
@@ -115,6 +142,7 @@ class ChintCoordinator(DataUpdateCoordinator[dict[str, Breaker]]):
                 known.model = breaker.model
                 known.firmware = breaker.firmware
                 known.hardware = breaker.hardware
+                known.port = breaker.port
             else:
                 self.breakers[breaker.serial] = breaker
         for serial, breaker in self.breakers.items():
@@ -123,7 +151,7 @@ class ChintCoordinator(DataUpdateCoordinator[dict[str, Breaker]]):
 
         if self.registered:
             ir.async_delete_issue(self.hass, DOMAIN, self.issue_id)
-        else:
+        elif not self.is_searching:
             ir.async_create_issue(
                 self.hass,
                 DOMAIN,
@@ -138,17 +166,25 @@ class ChintCoordinator(DataUpdateCoordinator[dict[str, Breaker]]):
             )
 
     async def _async_read_gateway(self) -> None:
-        """Read the data of the gateway once. Old firmware may not support it."""
-        if self._gateway_read:
+        """Read the data of the gateway. Old firmware may not support it."""
+        now = dt_util.utcnow()
+        if not self._gateway_answers or (
+            self._gateway_read and now - self._gateway_read < GATEWAY_READ_INTERVAL
+        ):
             return
-        self._gateway_read = True
+        self._gateway_read = now
         try:
             update = await self.client.get_points(
                 self.serial,
-                [point for point in GatewayPoint if point is not GatewayPoint.RESTART],
+                [
+                    point
+                    for point in GatewayPoint
+                    if point not in (GatewayPoint.RESTART, GatewayPoint.BROKER_HOST)
+                ],
             )
         except GatewayTimeoutError:
             _LOGGER.debug("Gateway %s does not report its own data", self.serial)
+            self._gateway_answers = bool(self.gateway_values)
             return
         self.gateway_values = {
             key: value for key, value in update.values.items() if value is not None
@@ -162,6 +198,7 @@ class ChintCoordinator(DataUpdateCoordinator[dict[str, Breaker]]):
             for context in self.async_contexts():
                 if context[0] == breaker.serial:
                     points.update(context[1])
+            points.discard(Point.REMOTE_LOCK)
         else:
             # Read everything to find out what this model supports.
             points.update(BREAKER_POINTS)
@@ -170,6 +207,8 @@ class ChintCoordinator(DataUpdateCoordinator[dict[str, Breaker]]):
         except GatewayTimeoutError as err:
             _LOGGER.debug("Breaker %s could not be read: %s", breaker.serial, err)
             breaker.online = False
+        if breaker.online:
+            breaker.set_lock(await self.client.get_lock(breaker))
         if not breaker.online:
             # The clock may have stopped if the breaker lost its supply.
             self._synced.discard(breaker.serial)
@@ -214,6 +253,12 @@ class ChintCoordinator(DataUpdateCoordinator[dict[str, Breaker]]):
                 translation_key=ERROR_KEYS.get(type(err), "gateway_error"),
             ) from err
 
+    async def async_search_breakers(self) -> None:
+        """Make the gateway search for breakers."""
+        await self.async_execute(self.client.search_breakers())
+        self._search_end = dt_util.utcnow() + SEARCH_DURATION
+        self.schedules.async_forget()
+
     async def async_operate(
         self,
         breaker: Breaker,
@@ -244,6 +289,8 @@ class ChintCoordinator(DataUpdateCoordinator[dict[str, Breaker]]):
             breaker.apply(
                 await self.client.get_points(breaker.serial, (*STATUS_POINTS, *extra))
             )
+            if breaker.online:
+                breaker.set_lock(await self.client.get_lock(breaker))
 
         await self.async_execute(read())
         self.async_update_listeners()

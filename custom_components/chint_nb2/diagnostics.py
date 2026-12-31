@@ -9,7 +9,7 @@ from .const import CONF_SERIAL
 from .coordinator import ChintConfigEntry
 from .gateway import GatewayPoint
 
-TO_REDACT = {CONF_SERIAL, GatewayPoint.MAC.value}
+TO_REDACT = {CONF_SERIAL, GatewayPoint.MAC.value, GatewayPoint.IP_ADDRESS.value}
 
 
 async def async_get_config_entry_diagnostics(
@@ -34,6 +34,7 @@ async def async_get_config_entry_diagnostics(
                 "online": breaker.online,
                 "three_phase": breaker.three_phase,
                 "values": dict(breaker.values),
+                "schedules": coordinator.schedules.saved(breaker.serial),
             }
             for breaker in coordinator.breakers.values()
         ],

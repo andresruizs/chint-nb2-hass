@@ -113,6 +113,7 @@ async def test_three_attempts(
         {"error": 0, "ChangeR": 1},  # Opened by hand
         {"error": 4, "ChangeR": 2},  # Opened remotely
         {"error": 0, "ChangeR": 6},  # No active fault
+        {"error": 5, "ChangeR": 6},  # Leakage, as real gateways send it
         {"error": 10, "ChangeR": 99},  # Not documented
         {"error": 4, "ChangeR": None},
         {"error": 4, "ChangeR": 6, "RemoteLock": 1},
@@ -221,13 +222,14 @@ async def test_restore(
 def test_attempts_are_forgotten_when_stable() -> None:
     """The count starts again after ten minutes without trips."""
     breaker = Breaker(THREE_PHASE)
+    breaker.set_lock(False)
     recloser = Recloser()
 
     def at(seconds: int, **values: Any) -> Step | None:
         breaker.apply(DeviceUpdate(THREE_PHASE, True, values))
         return recloser.next_step(breaker, START + timedelta(seconds=seconds))
 
-    assert at(0, swStat=1, RemoteLock=0) is None
+    assert at(0, swStat=1) is None
     assert at(10, **OVERLOAD) is None
     assert at(39) is None
     assert at(40) is Step.RECLOSE

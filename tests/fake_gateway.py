@@ -1,4 +1,8 @@
-"""Simulated gateway that follows the MQTT communication table V1.9."""
+"""Simulated gateway that follows the MQTT communication table V1.9.
+
+It also does what real gateways with firmware V1.5.3 were seen doing: they always
+report `RemoteLock` as 0, so the lock has to be read through RS-485.
+"""
 
 from collections.abc import Callable
 import json
@@ -83,9 +87,16 @@ class FakeGateway:
             "hver": "V1.0.0",
             "mac": "84:FC:E6:00:00:01",
             "general_cycle": 1,
+            "time_zone": "UTC+1",
+            "cur_ip_addr": "192.168.1.60",
         }
         self.silent = False
         self.silent_for: set[str] = set()
+        self.rs485 = True
+        self.rules: dict[str, list[dict[str, Any]]] = {}
+        self.rule_requests: list[tuple[str, str]] = []
+        self.keeps_rules = True
+        self.searches = 0
         self.reject = False
         self.stuck = False
         self.written: list[tuple[str, str, Any]] = []
@@ -106,6 +117,42 @@ class FakeGateway:
             operate = self._get if action == "point/get" else self._set
             self._answer(action, data, {"point": {"devs": [operate(device)]}})
 
+        elif action in ("rule/add", "rule/del"):
+            (rule,) = data["rule"]["rules"]
+            self.rule_requests.append((action, rule["did"]))
+            if self.keeps_rules:
+                status = self._rule(action, rule)
+                answer = {"did": rule["did"], "status": status}
+                self._answer(action, data, {"rule": {"rules": [answer]}})
+        elif action == "list/add":
+            assert data["list"] == {"act": "auto"}
+            self.searches += 1
+        elif action == "rs485/set" and self.rs485:
+            self._answer(action, data, {"485_recv": self._modbus(data["485_send"])})
+
+    def _rule(self, action: str, rule: dict[str, Any]) -> str:
+        """Keep one list of schedules for each breaker, like the real ones."""
+        if action == "rule/del":
+            self.rules.pop(rule["did"], None)
+            return "deleted"
+        if rule["did"] in self.rules:
+            return "rule did duplicate"
+        assert 0 < len(rule["act"]) <= 10
+        assert all(len(act["cron"]) <= 98 for act in rule["act"])
+        self.rules[rule["did"]] = rule["act"]
+        return "added"
+
+    def _modbus(self, frame: str) -> str | None:
+        """Answer the reading of the status register, or None if it is offline."""
+        request = bytes.fromhex(frame)
+        assert request[1:] == bytes((3, 0, 0x20, 0, 1))
+        serial = self.registered[request[0] - 100]
+        breaker = self.breakers[serial]
+        if serial in self.offline or (locked := breaker.get("RemoteLock")) is None:
+            return None
+        status = (0x20 if locked else 0x40) | (0x80 if breaker.get("swStat") else 0)
+        return bytes((request[0], 3, 2, 0, status, 0x5C, 0x7B)).hex(" ")
+
     def report(self, serial: str, root: str = "report", **values: Any) -> None:
         """Publish values without being asked."""
         self.breakers.setdefault(serial, {}).update(values)
@@ -119,7 +166,10 @@ class FakeGateway:
                         {
                             "did": serial,
                             "online": 1,
-                            "points": [{"k": k, "v": v} for k, v in values.items()],
+                            "points": [
+                                {"k": k, "v": 0 if k == "RemoteLock" else v}
+                                for k, v in values.items()
+                            ],
                         }
                     ]
                 },
@@ -148,6 +198,15 @@ class FakeGateway:
                     "type": "modbus",
                     "sver": "V4.14",
                     "hver": "V0.99",
+                    "modbus": {
+                        "num": 0,
+                        "addr": 100 + self.registered.index(serial),
+                        "port": 1,
+                        "baud_rate": 19200,
+                        "parity": 2,
+                        "data_bits": 3,
+                        "stop_bits": 1,
+                    },
                 }
                 for serial in page
             ],
@@ -159,6 +218,8 @@ class FakeGateway:
         self.read.append((serial, keys))
         online = serial not in self.offline
         values = self.values if serial == GATEWAY else self.breakers.get(serial, {})
+        if "RemoteLock" in values:
+            values = {**values, "RemoteLock": 0}
         return {
             "did": serial,
             "online": int(online),

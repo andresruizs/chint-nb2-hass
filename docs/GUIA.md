@@ -6,10 +6,10 @@ Para conectar tus interruptores CHINT NB2 a Home Assistant sin conocimientos pre
 
 ## Antes de empezar
 
-- [ ] Los interruptores NB2 y el gateway **SMG-WSR** o **SMG-ESR** *Open Protocol*, instalados, cableados entre sí y con corriente. El **SMG-WL1SR** *Open Protocol* también es compatible, pero se configura de otra forma: en el paso 3, conéctalo a tu MQTT según su manual y elige **Buscar un gateway ya preparado**.
+- [ ] Los interruptores NB2 y el gateway **SMG-WSR**, **SMG-ESR** o **SMG-WL1SR** *Open Protocol*, instalados, cableados entre sí y con corriente.
 - [ ] Home Assistant 2026.11 o posterior. Lo ves en **Ajustes > Acerca de**.
 - [ ] Un móvil o un ordenador con wifi.
-- [ ] Con el SMG-WSR, el nombre y la contraseña de tu wifi **de 2,4 GHz**. Con el SMG-ESR, un cable de red hasta el router.
+- [ ] Con el SMG-WSR o el SMG-WL1SR, el nombre y la contraseña de tu wifi **de 2,4 GHz**. Con el SMG-ESR, un cable de red hasta el router.
 
 ## 1. Prepara MQTT
 
@@ -64,6 +64,7 @@ Ya está. En **Ajustes > Dispositivos y servicios > CHINT NB2** tienes cada inte
 - **Comprueba las medidas y el encendido** con un circuito sin nada importante conectado.
 - **Consumo:** en **Energía**, añade la energía de tus interruptores para ver el gasto por días.
 - **Si tienes interruptores con diferencial (NB2LE):** en la ficha de cada uno, abre las entidades desactivadas y activa **Corriente de fuga** y **Disparos por fuga**.
+- **Horarios:** para encender o apagar un circuito a su hora aunque Home Assistant esté apagado, [añade un horario](../README.md#horarios). Lee antes los avisos.
 - **Avisos en el móvil:** crea una automatización con el evento **Disparo**. Tienes un [ejemplo](../README.md#ejemplo-aviso-de-disparo).
 
 ## Si algo no funciona
@@ -76,7 +77,7 @@ Mira la luz azul **IoT** del gateway:
 | Parpadea rápido | Tiene red, pero no llega a MQTT | Revisa **Broker Host**, **Port**, **UserName** y **PassWord** |
 | Parpadea despacio (1 segundo encendida y 1 apagada) | Está conectado | Espera 5 minutos. Si no aparece, comprueba que sea el MQTT de tu Home Assistant |
 
-- **No aparece ningún interruptor:** revisa el cable entre el gateway y los interruptores y vuelve a pulsar **Auto Net**.
+- **No aparece ningún interruptor, o has instalado uno nuevo:** revisa el cable entre el gateway y los interruptores. Después, en la ficha del gateway, pulsa **Buscar interruptores** y espera un par de minutos.
 - **No ves el wifi `SMG-OPEN-XXXX`:** pulsa el botón del gateway 1 segundo.
 - **Dejó de funcionar al cabo de unos días:** puede haber cambiado la IP de Home Assistant. Resérvale una fija en tu router.
 - **Quieres empezar de cero:** mantén pulsado el botón del gateway 15 segundos. Borra toda su configuración.

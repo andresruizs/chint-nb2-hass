@@ -8,7 +8,8 @@ from homeassistant.helpers import device_registry as dr, issue_registry as ir
 
 from .const import DOMAIN, MANUFACTURER
 from .coordinator import ChintConfigEntry, ChintCoordinator
-from .gateway import GatewayConnectionError, GatewayPoint
+from .gateway import MODELS_WITH_MOBILE, GatewayConnectionError, GatewayPoint
+from .schedules import async_remove_schedules
 from .transport import async_subscribe
 
 PLATFORMS = [
@@ -17,6 +18,7 @@ PLATFORMS = [
     Platform.EVENT,
     Platform.LOCK,
     Platform.NUMBER,
+    Platform.SELECT,
     Platform.SENSOR,
     Platform.SWITCH,
 ]
@@ -40,6 +42,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ChintConfigEntry) -> boo
 
     values = coordinator.gateway_values
     mac = values.get(GatewayPoint.MAC)
+    model = MODELS_WITH_MOBILE.get(coordinator.serial[:8], "SMG")
     gateway = dr.async_get(hass).async_get_or_create(
         config_entry_id=entry.entry_id,
         identifiers={(DOMAIN, coordinator.serial)},
@@ -47,7 +50,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ChintConfigEntry) -> boo
         if isinstance(mac, str)
         else set(),
         manufacturer=MANUFACTURER,
-        model="SMG Open Protocol Gateway",
+        model=f"{model} Open Protocol Gateway",
         name=entry.title,
         serial_number=coordinator.serial,
         sw_version=_as_text(values.get(GatewayPoint.FIRMWARE)),
@@ -57,6 +60,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ChintConfigEntry) -> boo
 
     entry.runtime_data = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    await coordinator.schedules.async_start()
     return True
 
 
@@ -65,6 +69,11 @@ async def async_unload_entry(hass: HomeAssistant, entry: ChintConfigEntry) -> bo
     if unloaded := await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
         ir.async_delete_issue(hass, DOMAIN, entry.runtime_data.issue_id)
     return unloaded
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: ChintConfigEntry) -> None:
+    """Clean up when the user removes the gateway."""
+    await async_remove_schedules(hass, entry)
 
 
 async def async_remove_config_entry_device(

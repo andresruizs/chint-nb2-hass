@@ -4,7 +4,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any, Final, Self
 
-from .const import SCALE_FACTORS, ChangeCause, EventCause, Point
+from .const import SCALE_FACTORS, ChangeCause, EventCause, Fault, Point
 
 type PointValue = float | int | str | None
 
@@ -20,6 +20,9 @@ _MIN_RAW_VOLTAGE = 1000
 
 # Voltages below this are noise of an unused input.
 _MIN_PHASE_VOLTAGE = 30
+
+# Sent for leakages instead of the documented code. Checked with an NB2LE.
+_UNDOCUMENTED_LEAKAGE = 5
 
 UNKNOWN_CAUSE: Final = "unknown"
 
@@ -39,6 +42,8 @@ def _parse_value(key: str, value: Any) -> PointValue:
     """Return a usable value, or None if the gateway could not read it."""
     if isinstance(value, bool) or not isinstance(value, int | float | str):
         return None
+    if key == Point.FAULT and value == _UNDOCUMENTED_LEAKAGE:
+        return Fault.LEAKAGE.value
     if key != Point.ACTIVE_POWER or isinstance(value, str):
         return value
     power: float = value
@@ -111,6 +116,31 @@ class DeviceUpdate:
         )
 
 
+@dataclass(frozen=True, slots=True)
+class SerialPort:
+    """How the gateway talks to a breaker."""
+
+    address: int
+    settings: Mapping[str, int]
+
+    @classmethod
+    def from_payload(cls, data: Any) -> Self | None:
+        """Create it from the Modbus settings of the device list, if valid."""
+        if not isinstance(data, dict):
+            return None
+        address = data.get("addr")
+        if not isinstance(address, int) or not 1 <= address <= 247:
+            return None
+        defaults = {"baud_rate": 19200, "parity": 2, "data_bits": 3, "stop_bits": 1}
+        return cls(
+            address,
+            {
+                key: value if isinstance(value := data.get(key), int) else default
+                for key, default in defaults.items()
+            },
+        )
+
+
 @dataclass(slots=True)
 class Breaker:
     """A circuit breaker connected to the gateway."""
@@ -119,6 +149,7 @@ class Breaker:
     model: str | None = None
     firmware: str | None = None
     hardware: str | None = None
+    port: SerialPort | None = None
     online: bool = False
     values: dict[str, PointValue] = field(default_factory=dict)
     """Values as the gateway sends them. Use `get` to have them in their unit."""
@@ -135,6 +166,7 @@ class Breaker:
             model=data.get("model"),
             firmware=data.get("sver"),
             hardware=data.get("hver"),
+            port=SerialPort.from_payload(data.get("modbus")),
         )
 
     def apply(self, update: DeviceUpdate) -> None:
@@ -148,6 +180,8 @@ class Breaker:
         elif any(value is not None for value in update.values.values()):
             self.online = True
         for key, value in update.values.items():
+            if key == Point.REMOTE_LOCK:
+                continue  # Always 0, see `set_lock`
             if value is not None or key in self.values:
                 self.values[key] = value
         self.scale.observe(update.values)
@@ -157,6 +191,10 @@ class Breaker:
             for point in (Point.VOLTAGE_B, Point.VOLTAGE_C)
         ):
             self.three_phase = True
+
+    def set_lock(self, locked: bool | None) -> None:
+        """Store the state of the lock, read from the breaker itself."""
+        self.values[Point.REMOTE_LOCK] = None if locked is None else int(locked)
 
     def get(self, point: Point) -> PointValue:
         """Return a value in its unit."""
@@ -185,7 +223,7 @@ class Breaker:
     @property
     def lock_prevents_closing(self) -> bool:
         """Return if the breaker is locked open, or may be."""
-        return Point.REMOTE_LOCK in self.values and self.locked is not False
+        return self.locked is not False
 
     @property
     def manual_mode(self) -> bool | None:

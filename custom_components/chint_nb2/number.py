@@ -60,7 +60,9 @@ class ReportCycleNumber(GatewayEntity, NumberEntity):
         """Set the period. The gateway applies it when it restarts."""
         minutes = int(value)
         await self.coordinator.async_execute(
-            self.coordinator.client.set_report_cycle(minutes)
+            self.coordinator.client.set_gateway_point(
+                GatewayPoint.REPORT_CYCLE, minutes
+            )
         )
         self.coordinator.gateway_values[GatewayPoint.REPORT_CYCLE] = minutes
         self.async_write_ha_state()

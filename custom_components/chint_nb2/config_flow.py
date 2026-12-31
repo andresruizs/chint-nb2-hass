@@ -8,32 +8,49 @@ from typing import Any, override
 from homeassistant.components import mqtt, network
 from homeassistant.config_entries import (
     SOURCE_RECONFIGURE,
+    ConfigEntryState,
     ConfigFlow,
     ConfigFlowResult,
+    ConfigSubentryFlow,
     OptionsFlowWithReload,
+    SubentryFlowResult,
 )
 from homeassistant.const import CONF_PORT, CONF_SCAN_INTERVAL, UnitOfTime
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.selector import (
+    BooleanSelector,
     NumberSelector,
     NumberSelectorConfig,
     NumberSelectorMode,
+    SelectOptionDict,
+    SelectSelector,
+    SelectSelectorConfig,
+    SelectSelectorMode,
+    TimeSelector,
 )
 from homeassistant.helpers.service_info.mqtt import MqttServiceInfo
 import probatio as vol
 from yarl import URL
 
 from .const import (
+    CONF_ACTION,
+    CONF_BREAKER,
+    CONF_ENABLED,
     CONF_SERIAL,
+    CONF_TIME,
+    CONF_WEEKDAYS,
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
     GATEWAY_SETUP_URL,
     MAX_SCAN_INTERVAL,
     MIN_SCAN_INTERVAL,
+    SUBENTRY_SCHEDULE,
 )
 from .coordinator import ChintConfigEntry
-from .gateway import GatewayError, serial_from_topic
+from .gateway import MAX_RULES_PER_BREAKER, GatewayError, serial_from_topic
+from .schedules import ACTIONS, WEEKDAYS, async_breaker_name
 from .transport import async_find_gateway, async_probe
 
 SERIAL_PATTERN = re.compile(r"[0-9A-Z]{20}")
@@ -103,6 +120,15 @@ class ChintConfigFlow(ConfigFlow, domain=DOMAIN):
     def async_get_options_flow(config_entry: ChintConfigEntry) -> ChintOptionsFlow:
         """Return the options flow."""
         return ChintOptionsFlow()
+
+    @classmethod
+    @callback
+    @override
+    def async_get_supported_subentry_types(
+        cls, config_entry: ChintConfigEntry
+    ) -> dict[str, type[ConfigSubentryFlow]]:
+        """Return what can be added to a gateway."""
+        return {SUBENTRY_SCHEDULE: ScheduleFlow}
 
     async def _async_check(self, serial: str) -> dict[str, str]:
         """Check that a gateway answers and return the errors of the form."""
@@ -313,3 +339,103 @@ class ChintOptionsFlow(OptionsFlowWithReload):
             }
         )
         return self.async_show_form(step_id="init", data_schema=schema)
+
+
+class ScheduleFlow(ConfigSubentryFlow):
+    """Handle a schedule that the gateway runs by itself."""
+
+    async def async_step_user(
+        self, user_input: dict[str, Any] | None = None
+    ) -> SubentryFlowResult:
+        """Add a schedule."""
+        return self._async_step_schedule("user", user_input)
+
+    async def async_step_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> SubentryFlowResult:
+        """Change a schedule."""
+        return self._async_step_schedule("reconfigure", user_input)
+
+    @callback
+    def _async_step_schedule(
+        self, step_id: str, user_input: dict[str, Any] | None
+    ) -> SubentryFlowResult:
+        """Ask for a schedule and save it."""
+        entry: ChintConfigEntry = self._get_entry()
+        if entry.state is not ConfigEntryState.LOADED:
+            return self.async_abort(reason="entry_not_loaded")
+        names = {
+            serial: async_breaker_name(self.hass, entry, serial)
+            for serial in entry.runtime_data.registered
+        }
+        if not names:
+            return self.async_abort(reason="no_breakers")
+        replaces = (
+            self._get_reconfigure_subentry()
+            if self.source == SOURCE_RECONFIGURE
+            else None
+        )
+
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            others = [
+                subentry
+                for subentry in entry.get_subentries_of_type(SUBENTRY_SCHEDULE)
+                if subentry is not replaces
+                and subentry.data[CONF_BREAKER] == user_input[CONF_BREAKER]
+            ]
+            if not user_input[CONF_WEEKDAYS]:
+                errors[CONF_WEEKDAYS] = "no_weekdays"
+            elif len(others) >= MAX_RULES_PER_BREAKER:
+                errors["base"] = "too_many_schedules"
+            else:
+                # The gateway runs them to the minute.
+                at = cv.time(user_input[CONF_TIME])
+                data = {**user_input, CONF_TIME: f"{at:%H:%M}"}
+                action = "ON" if data[CONF_ACTION] == "turn_on" else "OFF"
+                title = f"{names[data[CONF_BREAKER]]}: {action} {data[CONF_TIME]}"
+                if replaces is not None:
+                    return self.async_update_and_abort(
+                        entry, replaces, title=title, data=data
+                    )
+                return self.async_create_entry(title=title, data=data)
+
+        schema = vol.Schema(
+            {
+                vol.Required(CONF_BREAKER): SelectSelector(
+                    SelectSelectorConfig(
+                        options=[
+                            SelectOptionDict(value=serial, label=name)
+                            for serial, name in sorted(
+                                names.items(), key=lambda item: item[1].casefold()
+                            )
+                        ],
+                        mode=SelectSelectorMode.DROPDOWN,
+                    )
+                ),
+                vol.Required(CONF_ACTION): SelectSelector(
+                    SelectSelectorConfig(
+                        options=list(ACTIONS),
+                        translation_key="schedule_action",
+                        mode=SelectSelectorMode.LIST,
+                    )
+                ),
+                vol.Required(CONF_TIME): TimeSelector(),
+                vol.Required(CONF_WEEKDAYS, default=list(WEEKDAYS)): SelectSelector(
+                    SelectSelectorConfig(
+                        options=list(WEEKDAYS),
+                        translation_key="weekdays",
+                        multiple=True,
+                        mode=SelectSelectorMode.LIST,
+                    )
+                ),
+                vol.Required(CONF_ENABLED, default=True): BooleanSelector(),
+            }
+        )
+        if user_input is None and replaces is not None:
+            user_input = dict(replaces.data)
+        return self.async_show_form(
+            step_id=step_id,
+            data_schema=self.add_suggested_values_to_schema(schema, user_input),
+            errors=errors,
+        )

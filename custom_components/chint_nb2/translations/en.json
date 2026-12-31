@@ -27,7 +27,7 @@
       },
       "guide": {
         "title": "Prepare the gateway",
-        "description": "**Take a picture or a screenshot of this screen.** You will not see Home Assistant while you use the Wi-Fi of the gateway.\n\n1. Press the button of the gateway for 1 second. The red light will flash faster. A new one is already like that.\n2. Connect your phone or computer to the Wi-Fi **SMG-OPEN-XXXX** and open {url} in the browser.\n3. Only on the SMG-WSR: in **Wi-Fi Setting**, enter the name and password of your 2.4 GHz Wi-Fi. Press **Confirm**.\n4. In **Cloud MQTT Setting**, enter these values and press **Confirm**:\n   - **Broker Host**: `{host}`\n   - **Port**: `{port}`\n   - **ClientID**: any name, different on each gateway\n   - **UserName** and **PassWord**: those of a user of your MQTT broker. With Mosquitto, a Home Assistant user works; better one created only for this\n5. Press **Auto Net** to search for the breakers. The gateway restarts when it finishes. If you can still see its Wi-Fi, press **Reboot**.\n6. Go back to your Wi-Fi and continue here.\n\n**Broker Host** must be the IP address of your broker in your network. If you do not recognize the one shown, use the one of Home Assistant.\n\nIt does not matter if this window closes: the gateway will appear by itself in **Devices & services**."
+        "description": "**Take a picture or a screenshot of this screen.** You will not see Home Assistant while you use the Wi-Fi of the gateway.\n\n1. Press the button of the gateway for 1 second. The red light will flash faster. A new one is already like that.\n2. Connect your phone or computer to the Wi-Fi **SMG-OPEN-XXXX** and open {url} in the browser.\n3. On the SMG-WSR and the SMG-WL1SR: in **Wi-Fi Setting**, enter the name and password of your 2.4 GHz Wi-Fi. Press **Confirm**.\n4. In **Cloud MQTT Setting**, enter these values and press **Confirm**:\n   - **Broker Host**: `{host}`\n   - **Port**: `{port}`\n   - **ClientID**: any name, different on each gateway\n   - **UserName** and **PassWord**: those of a user of your MQTT broker. With Mosquitto, a Home Assistant user works; better one created only for this\n5. Press **Auto Net** to search for the breakers. The gateway restarts when it finishes. If you can still see its Wi-Fi, press **Reboot**.\n6. Go back to your Wi-Fi and continue here.\n\n**Broker Host** must be the IP address of your broker in your network. If you do not recognize the one shown, use the one of Home Assistant.\n\nIt does not matter if this window closes: the gateway will appear by itself in **Devices & services**."
       },
       "not_found": {
         "title": "The gateway does not appear",
@@ -79,6 +79,74 @@
       }
     }
   },
+  "config_subentries": {
+    "schedule": {
+      "entry_type": "Schedule",
+      "initiate_flow": {
+        "user": "Add schedule",
+        "reconfigure": "Change schedule"
+      },
+      "step": {
+        "user": {
+          "title": "Add schedule",
+          "description": "The gateway keeps the schedule and runs it even if Home Assistant is off. It replaces the schedules that this breaker already had in the gateway.\n\n**Be careful when turning on:** if the breaker trips because of a fault while Home Assistant is off, the gateway will turn it on again at its time. Do not use it in circuits that are dangerous without supervision.",
+          "data": {
+            "breaker": "Breaker",
+            "action": "Action",
+            "time": "Time",
+            "weekdays": "Days",
+            "enabled": "Enabled"
+          },
+          "data_description": {
+            "time": "Local time, without seconds.",
+            "enabled": "Turn it off to pause the schedule without deleting it."
+          }
+        },
+        "reconfigure": {
+          "title": "Change schedule",
+          "description": "The gateway keeps the schedule and runs it even if Home Assistant is off. It replaces the schedules that this breaker already had in the gateway.\n\n**Be careful when turning on:** if the breaker trips because of a fault while Home Assistant is off, the gateway will turn it on again at its time. Do not use it in circuits that are dangerous without supervision.",
+          "data": {
+            "breaker": "Breaker",
+            "action": "Action",
+            "time": "Time",
+            "weekdays": "Days",
+            "enabled": "Enabled"
+          },
+          "data_description": {
+            "time": "Local time, without seconds.",
+            "enabled": "Turn it off to pause the schedule without deleting it."
+          }
+        }
+      },
+      "error": {
+        "no_weekdays": "Choose at least one day",
+        "too_many_schedules": "The gateway only supports 10 schedules for each breaker"
+      },
+      "abort": {
+        "entry_not_loaded": "The gateway is not connected. Try again when it is",
+        "no_breakers": "The gateway has no breakers. Press Search for breakers on its page"
+      }
+    }
+  },
+  "selector": {
+    "schedule_action": {
+      "options": {
+        "turn_on": "Turn on",
+        "turn_off": "Turn off"
+      }
+    },
+    "weekdays": {
+      "options": {
+        "mon": "Monday",
+        "tue": "Tuesday",
+        "wed": "Wednesday",
+        "thu": "Thursday",
+        "fri": "Friday",
+        "sat": "Saturday",
+        "sun": "Sunday"
+      }
+    }
+  },
   "entity": {
     "binary_sensor": {
       "fault": {
@@ -92,6 +160,9 @@
       }
     },
     "button": {
+      "search_breakers": {
+        "name": "Search for breakers"
+      },
       "sync_time": {
         "name": "Synchronize clock"
       }
@@ -117,6 +188,39 @@
               "unknown": "Unknown cause",
               "voltage_loss": "Loss of voltage"
             }
+          },
+          "voltage": {
+            "name": "Voltage"
+          },
+          "voltage_l1": {
+            "name": "Voltage L1"
+          },
+          "voltage_l2": {
+            "name": "Voltage L2"
+          },
+          "voltage_l3": {
+            "name": "Voltage L3"
+          },
+          "current": {
+            "name": "Current"
+          },
+          "current_l1": {
+            "name": "Current L1"
+          },
+          "current_l2": {
+            "name": "Current L2"
+          },
+          "current_l3": {
+            "name": "Current L3"
+          },
+          "leakage_current": {
+            "name": "Leakage current"
+          },
+          "frequency": {
+            "name": "Frequency"
+          },
+          "temperature": {
+            "name": "Temperature"
           }
         }
       }
@@ -129,6 +233,16 @@
     "number": {
       "report_cycle": {
         "name": "Report interval"
+      }
+    },
+    "select": {
+      "network_mode": {
+        "name": "Network mode",
+        "state": {
+          "wifi_with_mobile_backup": "Wi-Fi with 4G backup",
+          "wifi_only": "Wi-Fi only",
+          "mobile_only": "4G only"
+        }
       }
     },
     "sensor": {
@@ -157,6 +271,9 @@
       },
       "current_l3": {
         "name": "Current L3"
+      },
+      "ip_address": {
+        "name": "IP address"
       },
       "last_change": {
         "name": "Last operation",
@@ -264,6 +381,9 @@
     "gateway_timeout": {
       "message": "The gateway did not answer in time"
     },
+    "local_broker": {
+      "message": "The MQTT broker is in your local network and the gateway would not reach it with 4G only. You would lose the connection and have to recover it from the Wi-Fi of the gateway"
+    },
     "locked": {
       "message": "The breaker is locked open, or its lock cannot be read. Check that nobody is working on the circuit and unlock it first"
     },
@@ -286,11 +406,15 @@
   "issues": {
     "no_breakers": {
       "title": "The CHINT gateway has no breakers",
-      "description": "The gateway {serial} answers, but it has no breakers registered.\n\n1. Check the cable between the gateway and the breakers.\n2. Press the button of the gateway for 1 second and connect to its SMG-OPEN Wi-Fi network.\n3. Open {url} and select **Auto Net**.\n\nThis notice disappears when the gateway finds the breakers."
+      "description": "The gateway {serial} answers, but it has no registered breakers.\n\n1. Check the cable between the gateway and the breakers.\n2. On the page of the gateway, press **Search for breakers**. It takes about a minute.\n\nIf it does not work, press the button of the gateway for 1 second, connect to its Wi-Fi network SMG-OPEN, open {url} and press **Auto Net**.\n\nThis notice disappears when the gateway finds the breakers."
     },
     "reclosing_stopped": {
       "title": "{name} keeps tripping",
       "description": "Automatic reclosing closed {name} {attempts} times and it tripped again, so it stays open.\n\nCheck the installation before closing it. This notice disappears when the breaker is closed."
+    },
+    "schedules_not_saved": {
+      "title": "The schedules of {name} are not in the gateway",
+      "description": "The gateway has not confirmed the schedules of {name}, so they may not run.\n\nIt is tried again automatically. If this notice does not disappear in a few minutes, restart the gateway."
     }
   }
 }

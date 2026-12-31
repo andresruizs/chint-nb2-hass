@@ -80,10 +80,10 @@ Fases B y C solo en trifásicos. Reactiva, aparente, fuga, y potencia y factor d
 | Escala de los valores | No está claro si llegan en bruto o convertidos (la integración lo detecta), y la potencia aparece como 0,1 W y como 0,01 W | Comparar con una carga conocida |
 | Signo de la potencia total | Sin signo en el gateway, con signo en el NB2 | Reinterpretarlo: afecta a circuitos con solar |
 | Ciclo de medidas | 1 min o 5 min según el documento | Leer `general_cycle` |
-| `RemoteLock` | El documento del NB2 marca ese bit como reservado | Comprobar que refleja el bloqueo; de él depende `lock` |
+| `RemoteLock` | El documento del NB2 marca ese bit como reservado | Resuelto: el gateway siempre envía 0. Se lee el bit 5 del registro 0x0020 por RS-485 |
 | Códigos de modelo | Sin tabla publicada | Pedirla a Chint o detectar fases por las tensiones |
 | Códigos de fallo | Falta la pérdida de tensión | Tratar los desconocidos sin romper |
-| Reloj | Las capturas muestran eventos del año 2000 | Sincronizar la hora al dar de alta |
+| Reloj | Las capturas muestran eventos del año 2000 | Sincronizar la hora al dar de alta. De fábrica usa la hora de China; se convierte con `time_zone` |
 
 ## 5. Calidad
 

@@ -11,6 +11,9 @@
     "button": {
       "sync_time": {
         "default": "mdi:clock-check"
+      },
+      "search_breakers": {
+        "default": "mdi:magnify-scan"
       }
     },
     "event": {
@@ -21,6 +24,14 @@
     "number": {
       "report_cycle": {
         "default": "mdi:timer-sync"
+      }
+    },
+    "select": {
+      "network_mode": {
+        "default": "mdi:access-point-network",
+        "state": {
+          "mobile_only": "mdi:signal-4g"
+        }
       }
     },
     "sensor": {
@@ -41,6 +52,9 @@
       },
       "operations": {
         "default": "mdi:counter"
+      },
+      "ip_address": {
+        "default": "mdi:ip-network"
       }
     },
     "switch": {

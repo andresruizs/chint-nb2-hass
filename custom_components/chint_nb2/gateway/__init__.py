@@ -7,11 +7,14 @@ from .client import GatewayClient, serial_from_topic
 from .const import (
     BREAKER_POINTS,
     DISCOVERY_TOPIC,
+    EVENT_VALUES,
+    MODELS_WITH_MOBILE,
     ChangeCause,
     Command,
     EventCause,
     Fault,
     GatewayPoint,
+    NetworkMode,
     Point,
 )
 from .exceptions import (
@@ -23,10 +26,14 @@ from .exceptions import (
     GatewayTimeoutError,
 )
 from .models import TRIP_CAUSES, Breaker, DeviceUpdate, PointValue
+from .schedule import MAX_RULES_PER_BREAKER, Rule, Schedule, plan_rules, runs_near
 
 __all__ = [
     "BREAKER_POINTS",
     "DISCOVERY_TOPIC",
+    "EVENT_VALUES",
+    "MAX_RULES_PER_BREAKER",
+    "MODELS_WITH_MOBILE",
     "TRIP_CAUSES",
     "Breaker",
     "BreakerOfflineError",
@@ -42,7 +49,12 @@ __all__ = [
     "GatewayError",
     "GatewayPoint",
     "GatewayTimeoutError",
+    "NetworkMode",
     "Point",
     "PointValue",
+    "Rule",
+    "Schedule",
+    "plan_rules",
+    "runs_near",
     "serial_from_topic",
 ]

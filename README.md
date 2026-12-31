@@ -2,7 +2,7 @@
 
 Integración local para los interruptores inteligentes CHINT NB2 y NB2LE-ZT conectados a un gateway **SMG-WSR**, **SMG-ESR** o **SMG-WL1SR Open Protocol**. Funciona por MQTT con tu propio broker, sin nube.
 
-> **Versión beta, sin probar con equipos reales.** Está hecha a partir de la documentación oficial y probada con un gateway simulado. Antes de confiar en ella, revisa la [lista de comprobación](#comprobación-con-equipos-reales).
+> **Versión beta.** El protocolo está comprobado con un SMG-WSR, un SMG-WL1SR y dos NB2 reales, pero esta integración solo se ha probado con un gateway simulado. Antes de confiar en ella, revisa la [lista de comprobación](#comprobación-con-equipos-reales).
 >
 > No es un producto oficial de CHINT ni sustituye a las protecciones o a los procedimientos de seguridad eléctrica.
 
@@ -32,8 +32,6 @@ Requisitos: Home Assistant 2026.10 o posterior (recomendado, 2026.12), la integr
 
    [![Añadir CHINT NB2](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=chint_nb2)
 
-   Los pasos del asistente son los del SMG-WSR y el SMG-ESR. El SMG-WL1SR se configura de otra forma: conéctalo a tu broker según su manual y elige **Buscar un gateway ya preparado**.
-
    Si el gateway ya está conectado a tu broker, aparece solo en **Ajustes > Dispositivos y servicios**, normalmente en menos de 5 minutos.
 
 Para quitarla, elimina la entrada en **Dispositivos y servicios** y después desinstálala en el Marketplace. El gateway seguirá enviando datos al broker hasta que cambies su configuración.
@@ -49,16 +47,29 @@ Por cada interruptor:
 - **Interruptor** para abrir y cerrar.
 - **Bloqueo de mantenimiento**, que lo mantiene abierto.
 - **Medidas**: tensión, corriente, potencia, energía (válida para el panel de Energía), frecuencia y factor de potencia. En los trifásicos, tensión y corriente de cada fase.
-- **Evento de disparo** con su causa, para automatizaciones.
+- **Evento de disparo** con su causa y lo que medía el interruptor al saltar (tensión, corriente, fuga…), para automatizaciones.
 - **Rearme automático**, opcional y desactivado por defecto. [Cómo funciona](#rearme-automático).
 - **Diagnóstico**: fallo activo, modo manual, bloqueo por tensión, último evento, última maniobra, número de maniobras y temperatura.
 - **Botones** para identificarlo (parpadea su LED) y sincronizar su reloj.
 
-Del gateway: reiniciar y cambiar cada cuánto envía medidas (se aplica al reiniciarlo).
+Del gateway: reiniciarlo, buscar interruptores nuevos, ver su IP y cambiar cada cuánto envía medidas (se aplica al reiniciarlo). También guarda [horarios](#horarios).
+
+En el SMG-WL1SR, además, el **modo de red**: wifi con 4G de respaldo, solo wifi o solo 4G. Después de cambiarlo, reinicia el gateway. Con el broker en tu red local, el 4G no sirve de respaldo, porque el gateway no llega a él desde fuera. Por eso **Solo 4G** se rechaza en ese caso.
 
 Vienen desactivadas la corriente de fuga y los disparos por fuga, porque el gateway no indica qué modelos tienen diferencial y los demás siempre marcan cero. **Actívalas en los NB2LE.** También la potencia reactiva y aparente, y la potencia y el factor de potencia por fase.
 
 Los disparos y los cambios de estado llegan al momento. Las medidas se leen cada 30 segundos; puedes cambiarlo en las opciones de la integración.
+
+### Horarios
+
+Para que un circuito se encienda o se apague a su hora **aunque Home Assistant esté apagado**. En **Ajustes > Dispositivos y servicios > CHINT NB2**, pulsa **Añadir horario**. Con Home Assistant siempre encendido, una automatización hace lo mismo y es más flexible.
+
+- **Cuidado al encender.** Si el interruptor salta por una avería con Home Assistant apagado, el gateway lo volverá a encender a su hora. Con Home Assistant encendido, los horarios de encendido se retiran del gateway mientras el interruptor siga saltado o bloqueado.
+- Un horario nunca desbloquea un interruptor.
+- Admite hasta 10 horarios por interruptor. Sustituyen a los que ese interruptor ya tuviera en el gateway.
+- El gateway no entiende de días de la semana ni de cambio de hora, así que la integración le envía los días concretos de las próximas cuatro semanas y los renueva. **Si Home Assistant pasa más tiempo apagado**, los horarios de días sueltos se ejecutarán en días equivocados.
+- El gateway toma la hora de internet. Sin internet, puede perderla al apagarse.
+- Al eliminar la integración se borran del gateway. Si en ese momento no está conectado, los conserva y hay que borrarlos restableciéndolo.
 
 ### Rearme automático
 
@@ -95,7 +106,7 @@ actions:
 - **Nunca desbloquea un interruptor por su cuenta.** Si está bloqueado, o no se puede leer el bloqueo, la orden de cerrar falla. Hay que desbloquearlo expresamente.
 - **Solo bloquea un interruptor ya abierto**, para que bloquear no corte la corriente.
 - **Lee el estado antes de cada maniobra** y espera a que el interruptor confirme el cambio. Si no lo confirma, la acción da error.
-- **No cierra nada por su cuenta**, salvo que actives el [rearme automático](#rearme-automático).
+- **No cierra nada por su cuenta**, salvo que actives el [rearme automático](#rearme-automático) o crees [horarios](#horarios) de encendido.
 - El bloqueo remoto **no sustituye** a un bloqueo físico para trabajar en un circuito.
 - **Usa un usuario MQTT exclusivo** para el gateway, con permisos solo sobre `dev/gw/<número de serie>/#`. Quien pueda escribir ahí puede maniobrar los interruptores y leer la contraseña del wifi. La documentación del gateway no menciona cifrado TLS, así que no expongas el broker a internet.
 
@@ -111,10 +122,10 @@ actions:
 | Síntoma | Qué revisar |
 |---|---|
 | El gateway no aparece o no responde | Que use el mismo broker que Home Assistant. Su LED IoT parpadea despacio cuando está conectado |
-| "No tiene interruptores" | El cable de comunicación, y vuelve a pulsar **Auto Net** |
+| "No tiene interruptores" | El cable de comunicación, y pulsa **Buscar interruptores** en la ficha del gateway |
 | "Está en modo manual" | El selector MAN/AUTO del interruptor |
 | Tensión, corriente o potencia desconocidas | Algún interruptor tiene que tener tensión para saber en qué unidad envía los valores el gateway |
-| Horas de los eventos desconocidas o desplazadas | La zona horaria del gateway; después, pulsa **Sincronizar reloj** |
+| Horas de los eventos desconocidas o desplazadas | Pulsa **Sincronizar reloj**. Si has cambiado la zona horaria del gateway, reinícialo y recarga la integración |
 
 Para informar de un error, adjunta los diagnósticos de la integración. No incluyen números de serie ni contraseñas.
 
@@ -124,7 +135,12 @@ La documentación de CHINT es ambigua en estos puntos. Compruébalos primero **c
 
 - [ ] La tensión, la corriente y la potencia coinciden con las de un medidor. La integración detecta si el gateway envía los valores en bruto o ya convertidos, pero conviene confirmarlo.
 - [ ] Abrir y cerrar funciona sin desbloquear antes.
-- [ ] Al bloquear, el estado pasa a bloqueado y el interruptor no se puede cerrar.
+- [ ] Al bloquear, el estado pasa a bloqueado y el interruptor no se puede cerrar. El gateway siempre dice que está desbloqueado, así que la integración lo pregunta al propio interruptor.
+- [ ] La hora de los eventos es correcta.
+- [ ] Tras un disparo, el evento muestra la tensión y la corriente de ese momento.
+- [ ] **Buscar interruptores** añade un interruptor nuevo.
+- [ ] Un horario se ejecuta a su hora con Home Assistant apagado, también el de encendido, que no desbloquea antes.
+- [ ] En el SMG-WL1SR, el cambio de **Modo de red** se aplica al reiniciar.
 - [ ] Al pulsar el botón de test de un NB2LE se genera el evento de disparo.
 - [ ] Tras un disparo, **Fallo activo** y **Última maniobra** muestran la misma causa. El rearme automático depende de las dos.
 - [ ] En circuitos con solar, la potencia exportada sale negativa.

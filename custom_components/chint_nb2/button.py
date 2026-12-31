@@ -47,6 +47,12 @@ BUTTONS = (
     ),
 )
 
+SEARCH = ButtonEntityDescription(
+    key="search_breakers",
+    translation_key="search_breakers",
+    entity_category=EntityCategory.CONFIG,
+)
+
 RESTART = ButtonEntityDescription(
     key="restart",
     device_class=ButtonDeviceClass.RESTART,
@@ -60,7 +66,13 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Set up the buttons."""
-    async_add_entities([GatewayRestartButton(entry.runtime_data, RESTART)])
+    coordinator = entry.runtime_data
+    async_add_entities(
+        [
+            GatewayRestartButton(coordinator, RESTART),
+            GatewaySearchButton(coordinator, SEARCH),
+        ]
+    )
     async_add_breaker_entities(entry, async_add_entities, BUTTONS, BreakerButton)
 
 
@@ -86,3 +98,12 @@ class GatewayRestartButton(GatewayEntity, ButtonEntity):
     async def async_press(self) -> None:
         """Restart the gateway."""
         await self.coordinator.async_execute(self.coordinator.client.restart())
+
+
+class GatewaySearchButton(GatewayEntity, ButtonEntity):
+    """Button that makes the gateway search for breakers."""
+
+    @override
+    async def async_press(self) -> None:
+        """Search for the breakers connected to the gateway."""
+        await self.coordinator.async_search_breakers()

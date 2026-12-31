@@ -1,7 +1,7 @@
 """Client for one SMG open protocol gateway."""
 
 import asyncio
-from collections.abc import Awaitable, Callable, Iterable
+from collections.abc import Awaitable, Callable, Iterable, Sequence
 from itertools import batched
 import json
 import logging
@@ -13,6 +13,8 @@ from typing import Any, Final
 from .const import (
     MAX_DEVICES_PER_REQUEST,
     MAX_POINTS_PER_REQUEST,
+    STATUS_LOCK_BIT,
+    STATUS_REGISTER,
     TOPIC_PREFIX,
     Command,
     GatewayPoint,
@@ -25,10 +27,13 @@ from .exceptions import (
     GatewayTimeoutError,
 )
 from .models import Breaker, DeviceUpdate, PointScale, PointValue
+from .schedule import Rule
 
 _LOGGER = logging.getLogger(__name__)
 
 DEFAULT_TIMEOUT: Final = 10.0
+# The gateway gives up on the breaker after 1 second and then answers.
+RS485_TIMEOUT: Final = 3.0
 
 _TOPIC_PATTERN = re.compile(rf"{TOPIC_PREFIX}/(?P<serial>[0-9A-Za-z]+)/point/report")
 
@@ -75,6 +80,9 @@ class GatewayClient:
                 "point/getack",
                 "point/setack",
                 "point/report",
+                "rs485/setack",
+                "rule/addack",
+                "rule/delack",
             )
         )
 
@@ -121,7 +129,9 @@ class GatewayClient:
             if not isinstance(devices, list) or not devices:
                 break
             for device in devices:
-                if breaker := Breaker.from_payload(device):
+                breaker = Breaker.from_payload(device)
+                # The gateway may list itself too.
+                if breaker and breaker.serial != self.serial:
                     breaker.scale = self.scale
                     breakers[breaker.serial] = breaker
             offset += len(devices)
@@ -153,6 +163,32 @@ class GatewayClient:
                 break
         return DeviceUpdate(serial, online, values)
 
+    async def get_lock(self, breaker: Breaker) -> bool | None:
+        """Return if a breaker is locked open, or None if it could not be read."""
+        if (port := breaker.port) is None:
+            return None
+        frame = bytes((port.address, 3)) + STATUS_REGISTER.to_bytes(2) + bytes((0, 1))
+        try:
+            answer = await self._request(
+                "rs485/set",
+                {
+                    "param": {"port": port.settings, "timeout": 1000, "crc16": 1},
+                    "485_send": frame.hex(" "),
+                },
+                request_timeout=min(self._timeout, RS485_TIMEOUT),
+            )
+        except GatewayTimeoutError:
+            return None
+        received = answer.get("485_recv")
+        try:
+            data = bytes.fromhex(received) if isinstance(received, str) else b""
+        except ValueError:
+            return None
+        # Address, function and number of bytes, before the value of the register.
+        if len(data) < 5 or data[:3] != bytes((port.address, 3, 2)):
+            return None
+        return bool(int.from_bytes(data[3:5]) & STATUS_LOCK_BIT)
+
     async def send_command(
         self,
         serial: str,
@@ -171,9 +207,40 @@ class GatewayClient:
         """Write a point and check that the gateway accepted it."""
         await self._set(serial, point, value)
 
-    async def set_report_cycle(self, minutes: int) -> None:
-        """Set how often the gateway publishes the measurements by itself."""
-        await self._set(self.serial, GatewayPoint.REPORT_CYCLE, minutes)
+    async def set_gateway_point(self, point: GatewayPoint, value: int) -> None:
+        """Change a setting of the gateway, which applies it when it restarts."""
+        await self._set(self.serial, point, value)
+
+    async def set_rules(self, serial: str, rules: Sequence[Rule]) -> None:
+        """Replace the schedules of a breaker, which the gateway runs by itself.
+
+        The gateway keeps one list for each breaker and rejects a second one.
+        """
+        await self._request("rule/del", {"rule": {"rules": [{"did": serial}]}})
+        if not rules:
+            return
+        actions = [
+            {
+                "id": number,
+                "type": "cron_w",
+                "cron": rule.cron,
+                # The examples unlock the breaker first. That would close a circuit
+                # that somebody locked to work on it.
+                "points": [{"k": Point.CONTROL, "v": int(rule.command)}],
+            }
+            for number, rule in enumerate(rules, start=1)
+        ]
+        answer = await self._request(
+            "rule/add", {"rule": {"rules": [{"did": serial, "act": actions}]}}
+        )
+        if _rule_status(answer, serial) != "added":
+            raise CommandRejectedError(f"{serial} rejected its schedules")
+
+    async def search_breakers(self) -> None:
+        """Search for breakers. It takes a minute and then the gateway restarts."""
+        topic, payload, _ = self._build("list/add", {"list": {"act": "auto"}})
+        async with self._lock:
+            await self._publish(topic, payload)
 
     async def restart(self) -> None:
         """Restart the gateway, which may not have time to answer."""
@@ -214,6 +281,8 @@ class GatewayClient:
         action: str,
         body: dict[str, Any],
         is_wanted: Callable[[], bool] | None = None,
+        *,
+        request_timeout: float | None = None,
     ) -> dict[str, Any]:
         """Publish a request and wait for its answer."""
         topic, payload, msgid = self._build(action, body)
@@ -226,7 +295,7 @@ class GatewayClient:
             self._pending = (f"{topic}ack", msgid, future)
             try:
                 await self._publish(topic, payload)
-                async with asyncio.timeout(self._timeout):
+                async with asyncio.timeout(request_timeout or self._timeout):
                     return await future
             except TimeoutError as err:
                 raise GatewayTimeoutError(
@@ -241,6 +310,17 @@ def _set_body(serial: str, key: str, value: int) -> dict[str, Any]:
     return {
         "point": {"devs": [{"did": serial, "points": [{"k": key, "v": int(value)}]}]}
     }
+
+
+def _rule_status(data: dict[str, Any], serial: str) -> Any:
+    """Return what the gateway did with the schedules of a breaker."""
+    content = data.get("rule")
+    rules = content.get("rules") if isinstance(content, dict) else None
+    if isinstance(rules, list):
+        for item in rules:
+            if isinstance(item, dict) and item.get("did") == serial:
+                return item.get("status")
+    return None
 
 
 def _parse_updates(data: dict[str, Any]) -> list[DeviceUpdate]:

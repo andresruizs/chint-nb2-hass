@@ -27,7 +27,7 @@
       },
       "guide": {
         "title": "Preparar el gateway",
-        "description": "**Haz una foto o una captura de esta pantalla.** Mientras uses el wifi del gateway no podrás ver Home Assistant.\n\n1. Pulsa 1 segundo el botón del gateway. La luz roja parpadeará más rápido. Si es nuevo, ya está así.\n2. Conecta el móvil o el ordenador al wifi **SMG-OPEN-XXXX** y abre {url} en el navegador.\n3. Solo en el SMG-WSR: en **Wi-Fi Setting**, escribe el nombre y la contraseña de tu wifi de 2,4 GHz. Pulsa **Confirm**.\n4. En **Cloud MQTT Setting**, escribe estos datos y pulsa **Confirm**:\n   - **Broker Host**: `{host}`\n   - **Port**: `{port}`\n   - **ClientID**: un nombre cualquiera, distinto en cada gateway\n   - **UserName** y **PassWord**: los de un usuario de tu broker MQTT. Con Mosquitto sirve un usuario de Home Assistant; mejor uno creado solo para esto\n5. Pulsa **Auto Net** para que busque los interruptores. Al terminar, el gateway se reinicia. Si su wifi sigue visible, pulsa **Reboot**.\n6. Vuelve a tu wifi y continúa aquí.\n\n**Broker Host** debe ser la IP de tu broker en tu red. Si no reconoces la que aparece, usa la de Home Assistant.\n\nSi esta ventana se cierra, no pasa nada: el gateway aparecerá solo en **Dispositivos y servicios**."
+        "description": "**Haz una foto o una captura de esta pantalla.** Mientras uses el wifi del gateway no podrás ver Home Assistant.\n\n1. Pulsa 1 segundo el botón del gateway. La luz roja parpadeará más rápido. Si es nuevo, ya está así.\n2. Conecta el móvil o el ordenador al wifi **SMG-OPEN-XXXX** y abre {url} en el navegador.\n3. En el SMG-WSR y el SMG-WL1SR: en **Wi-Fi Setting**, escribe el nombre y la contraseña de tu wifi de 2,4 GHz. Pulsa **Confirm**.\n4. En **Cloud MQTT Setting**, escribe estos datos y pulsa **Confirm**:\n   - **Broker Host**: `{host}`\n   - **Port**: `{port}`\n   - **ClientID**: un nombre cualquiera, distinto en cada gateway\n   - **UserName** y **PassWord**: los de un usuario de tu broker MQTT. Con Mosquitto sirve un usuario de Home Assistant; mejor uno creado solo para esto\n5. Pulsa **Auto Net** para que busque los interruptores. Al terminar, el gateway se reinicia. Si su wifi sigue visible, pulsa **Reboot**.\n6. Vuelve a tu wifi y continúa aquí.\n\n**Broker Host** debe ser la IP de tu broker en tu red. Si no reconoces la que aparece, usa la de Home Assistant.\n\nSi esta ventana se cierra, no pasa nada: el gateway aparecerá solo en **Dispositivos y servicios**."
       },
       "not_found": {
         "title": "El gateway no aparece",
@@ -79,6 +79,74 @@
       }
     }
   },
+  "config_subentries": {
+    "schedule": {
+      "entry_type": "Horario",
+      "initiate_flow": {
+        "user": "Añadir horario",
+        "reconfigure": "Cambiar horario"
+      },
+      "step": {
+        "user": {
+          "title": "Añadir horario",
+          "description": "El gateway guarda el horario y lo ejecuta aunque Home Assistant esté apagado. Sustituye a los horarios que este interruptor ya tuviera en el gateway.\n\n**Cuidado al encender:** si el interruptor salta por una avería mientras Home Assistant está apagado, el gateway volverá a encenderlo a su hora. No lo uses en circuitos peligrosos sin supervisión.",
+          "data": {
+            "breaker": "Interruptor",
+            "action": "Acción",
+            "time": "Hora",
+            "weekdays": "Días",
+            "enabled": "Activo"
+          },
+          "data_description": {
+            "time": "Hora local, sin segundos.",
+            "enabled": "Desactívalo para pausar el horario sin borrarlo."
+          }
+        },
+        "reconfigure": {
+          "title": "Cambiar horario",
+          "description": "El gateway guarda el horario y lo ejecuta aunque Home Assistant esté apagado. Sustituye a los horarios que este interruptor ya tuviera en el gateway.\n\n**Cuidado al encender:** si el interruptor salta por una avería mientras Home Assistant está apagado, el gateway volverá a encenderlo a su hora. No lo uses en circuitos peligrosos sin supervisión.",
+          "data": {
+            "breaker": "Interruptor",
+            "action": "Acción",
+            "time": "Hora",
+            "weekdays": "Días",
+            "enabled": "Activo"
+          },
+          "data_description": {
+            "time": "Hora local, sin segundos.",
+            "enabled": "Desactívalo para pausar el horario sin borrarlo."
+          }
+        }
+      },
+      "error": {
+        "no_weekdays": "Elige al menos un día",
+        "too_many_schedules": "El gateway solo admite 10 horarios por interruptor"
+      },
+      "abort": {
+        "entry_not_loaded": "El gateway no está conectado. Inténtalo cuando lo esté",
+        "no_breakers": "El gateway no tiene interruptores. Pulsa Buscar interruptores en su ficha"
+      }
+    }
+  },
+  "selector": {
+    "schedule_action": {
+      "options": {
+        "turn_on": "Encender",
+        "turn_off": "Apagar"
+      }
+    },
+    "weekdays": {
+      "options": {
+        "mon": "Lunes",
+        "tue": "Martes",
+        "wed": "Miércoles",
+        "thu": "Jueves",
+        "fri": "Viernes",
+        "sat": "Sábado",
+        "sun": "Domingo"
+      }
+    }
+  },
   "entity": {
     "binary_sensor": {
       "fault": {
@@ -92,6 +160,9 @@
       }
     },
     "button": {
+      "search_breakers": {
+        "name": "Buscar interruptores"
+      },
       "sync_time": {
         "name": "Sincronizar reloj"
       }
@@ -117,6 +188,39 @@
               "unknown": "Causa desconocida",
               "voltage_loss": "Pérdida de tensión"
             }
+          },
+          "voltage": {
+            "name": "Tensión"
+          },
+          "voltage_l1": {
+            "name": "Tensión L1"
+          },
+          "voltage_l2": {
+            "name": "Tensión L2"
+          },
+          "voltage_l3": {
+            "name": "Tensión L3"
+          },
+          "current": {
+            "name": "Corriente"
+          },
+          "current_l1": {
+            "name": "Corriente L1"
+          },
+          "current_l2": {
+            "name": "Corriente L2"
+          },
+          "current_l3": {
+            "name": "Corriente L3"
+          },
+          "leakage_current": {
+            "name": "Corriente de fuga"
+          },
+          "frequency": {
+            "name": "Frecuencia"
+          },
+          "temperature": {
+            "name": "Temperatura"
           }
         }
       }
@@ -129,6 +233,16 @@
     "number": {
       "report_cycle": {
         "name": "Intervalo de envío"
+      }
+    },
+    "select": {
+      "network_mode": {
+        "name": "Modo de red",
+        "state": {
+          "wifi_with_mobile_backup": "Wifi con 4G de respaldo",
+          "wifi_only": "Solo wifi",
+          "mobile_only": "Solo 4G"
+        }
       }
     },
     "sensor": {
@@ -157,6 +271,9 @@
       },
       "current_l3": {
         "name": "Corriente L3"
+      },
+      "ip_address": {
+        "name": "Dirección IP"
       },
       "last_change": {
         "name": "Última maniobra",
@@ -264,6 +381,9 @@
     "gateway_timeout": {
       "message": "El gateway no ha respondido a tiempo"
     },
+    "local_broker": {
+      "message": "El broker MQTT está en tu red local y el gateway no llegaría a él solo con 4G. Perderías la conexión y tendrías que recuperarla desde el wifi del gateway"
+    },
     "locked": {
       "message": "El interruptor está bloqueado en abierto o no se puede leer su bloqueo. Comprueba que nadie trabaja en el circuito y desbloquéalo antes"
     },
@@ -286,11 +406,15 @@
   "issues": {
     "no_breakers": {
       "title": "El gateway CHINT no tiene interruptores",
-      "description": "El gateway {serial} responde, pero no tiene interruptores registrados.\n\n1. Comprueba el cable entre el gateway y los interruptores.\n2. Pulsa el botón del gateway durante 1 segundo y conéctate a su red wifi SMG-OPEN.\n3. Abre {url} y pulsa **Auto Net**.\n\nEste aviso desaparece cuando el gateway encuentra los interruptores."
+      "description": "El gateway {serial} responde, pero no tiene interruptores registrados.\n\n1. Comprueba el cable entre el gateway y los interruptores.\n2. En la ficha del gateway, pulsa **Buscar interruptores**. Tarda alrededor de un minuto.\n\nSi no funciona, pulsa el botón del gateway durante 1 segundo, conéctate a su red wifi SMG-OPEN, abre {url} y pulsa **Auto Net**.\n\nEste aviso desaparece cuando el gateway encuentra los interruptores."
     },
     "reclosing_stopped": {
       "title": "{name} sigue disparando",
       "description": "El rearme automático ha cerrado {name} {attempts} veces y ha vuelto a disparar, así que se queda abierto.\n\nRevisa la instalación antes de cerrarlo. Este aviso desaparece cuando el interruptor se cierra."
+    },
+    "schedules_not_saved": {
+      "title": "Los horarios de {name} no están en el gateway",
+      "description": "El gateway no ha confirmado los horarios de {name}, así que puede que no se ejecuten.\n\nSe vuelve a intentar solo. Si este aviso no desaparece en unos minutos, reinicia el gateway."
     }
   }
 }

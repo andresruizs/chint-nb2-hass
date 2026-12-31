@@ -166,7 +166,7 @@ async def test_only_points_in_use_are_polled(
     keys = {
         key for serial, batch in gateway.read if serial == THREE_PHASE for key in batch
     }
-    assert {"swStat", "RemoteLock", "Ua", "Ub", "Pt", "elec"} <= keys
+    assert {"swStat", "error", "Ua", "Ub", "Pt", "elec"} <= keys
     assert not keys & {"Id", "Qt", "Pa"}
 
 
@@ -215,6 +215,16 @@ async def test_more_breakers_than_a_page(
     assert await hass.config_entries.async_setup(config_entry.entry_id)
     await hass.async_block_till_done()
     assert len(hass.states.async_entity_ids("switch")) == 16
+
+
+async def test_gateway_lists_itself(
+    hass: HomeAssistant, gateway: FakeGateway, config_entry: MockConfigEntry
+) -> None:
+    """The gateway is not taken for one of its breakers."""
+    gateway.registered.append(GATEWAY)
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    assert set(config_entry.runtime_data.breakers) == {SINGLE_PHASE, THREE_PHASE}
 
 
 async def test_issue_without_breakers(
