@@ -11,5 +11,5 @@
   "issue_tracker": "https://github.com/andresruizs/chint-nb2-hass/issues",
   "mqtt": ["dev/gw/+/point/report"],
   "requirements": [],
-  "version": "1.0.0"
+  "version": "1.0.1"
 }

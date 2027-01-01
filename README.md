@@ -4,7 +4,7 @@
 
 Local integration for CHINT NB2 and NB2LE-ZT smart circuit breakers connected to an **SMG-WSR**, **SMG-ESR** or **SMG-WL1SR Open Protocol** gateway. It works over MQTT with your own broker, no cloud.
 
-> **Version 1.0.0.** Unofficial CHINT integration; it does not replace electrical protection or safety procedures.
+> **Version 1.0.1.** Unofficial CHINT integration; it does not replace electrical protection or safety procedures.
 
 ## Supported devices
 

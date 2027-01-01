@@ -4,7 +4,7 @@
 
 Integración local para los interruptores inteligentes CHINT NB2 y NB2LE-ZT conectados a un gateway **SMG-WSR**, **SMG-ESR** o **SMG-WL1SR Open Protocol**. Funciona por MQTT con tu propio broker, sin nube.
 
-> **Versión 1.0.0.** Integración no oficial de CHINT; no sustituye a las protecciones ni a los procedimientos de seguridad eléctrica.
+> **Versión 1.0.1.** Integración no oficial de CHINT; no sustituye a las protecciones ni a los procedimientos de seguridad eléctrica.
 
 ## Equipos compatibles
 
