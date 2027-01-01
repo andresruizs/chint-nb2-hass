@@ -1,12 +1,12 @@
 # Guía de puesta en marcha
 
-Para conectar tus interruptores CHINT NB2 a Home Assistant sin conocimientos previos. Calcula una media hora.
+Para conectar tus interruptores CHINT NB2 o NB2LE a Home Assistant sin conocimientos previos. Calcula una media hora.
 
 > Trabajar en el cuadro eléctrico es peligroso. Si los interruptores o el gateway no están instalados, encárgaselo a un electricista.
 
 ## Antes de empezar
 
-- [ ] Los interruptores NB2 y el gateway **SMG-WSR**, **SMG-ESR** o **SMG-WL1SR** *Open Protocol*, instalados, cableados entre sí y con corriente.
+- [ ] Los interruptores NB2 o NB2LE y el gateway **SMG-WSR**, **SMG-ESR** o **SMG-WL1SR** *Open Protocol*, instalados, cableados entre sí y con corriente.
 - [ ] Home Assistant 2026.11 o posterior. Lo ves en **Ajustes > Acerca de**.
 - [ ] Un móvil o un ordenador con wifi.
 - [ ] Con el SMG-WSR o el SMG-WL1SR, el nombre y la contraseña de tu wifi **de 2,4 GHz**. Con el SMG-ESR, un cable de red hasta el router.
@@ -63,7 +63,7 @@ Ya está. En **Ajustes > Dispositivos y servicios > CHINT NB2** tienes cada inte
 
 - **Comprueba las medidas y el encendido** con un circuito sin nada importante conectado.
 - **Consumo:** en **Energía**, añade la energía de tus interruptores para ver el gasto por días.
-- **Si tienes interruptores con diferencial (NB2LE):** en la ficha de cada uno, abre las entidades desactivadas y activa **Corriente de fuga** y **Disparos por fuga**.
+- **Si tienes interruptores con diferencial (NB2LE):** en los modelos reconocidos, **Corriente de fuga** y **Disparos por fuga** ya aparecen activadas. Si tu modelo no se reconoce, actívalas en la ficha de cada interruptor.
 - **Horarios:** para encender o apagar un circuito a su hora aunque Home Assistant esté apagado, [añade un horario](../README.md#horarios). Lee antes los avisos.
 - **Avisos en el móvil:** crea una automatización con el evento **Disparo**. Tienes un [ejemplo](../README.md#ejemplo-aviso-de-disparo).
 

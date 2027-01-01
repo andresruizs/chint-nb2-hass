@@ -25,7 +25,14 @@ from .exceptions import (
     GatewayError,
     GatewayTimeoutError,
 )
-from .models import TRIP_CAUSES, Breaker, DeviceUpdate, PointValue
+from .models import (
+    TRIP_CAUSES,
+    Breaker,
+    DeviceUpdate,
+    ModelInfo,
+    PointValue,
+    parse_model,
+)
 from .schedule import MAX_RULES_PER_BREAKER, Rule, Schedule, plan_rules, runs_near
 
 __all__ = [
@@ -49,11 +56,13 @@ __all__ = [
     "GatewayError",
     "GatewayPoint",
     "GatewayTimeoutError",
+    "ModelInfo",
     "NetworkMode",
     "Point",
     "PointValue",
     "Rule",
     "Schedule",
+    "parse_model",
     "plan_rules",
     "runs_near",
     "serial_from_topic",

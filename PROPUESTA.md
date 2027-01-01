@@ -1,8 +1,8 @@
 # Integración local de Chint NB2 para Home Assistant: propuesta
 
-Fecha: 2026-12-30. Basada solo en documentación: nada se ha probado todavía con hardware.
+Fecha: 2026-12-30 (actualizado 2027-01-01). Basada inicialmente en documentación y después comprobada con hardware real.
 
-**Estado:** fases 1 y 2 implementadas y probadas con un gateway simulado. La fase 0 sigue pendiente.
+**Estado:** fases 1, 2 y 3 implementadas. Probadas con un gateway simulado y con un SMG-WL1SR y dos NB2LE-40ZT reales; quedan comprobaciones de campo pendientes en el README.
 
 ## 1. Alcance
 
@@ -34,7 +34,7 @@ Límites que impone:
 - **Un gateway solo admite un broker.** Para usar a la vez HA y otra plataforma hará falta un puente entre brokers (Mosquitto lo permite).
 - **Máximo 16 equipos por bus RS-485**, según el manual.
 - **Sin umbrales de protección ni test de fuga**: no están en la tabla de puntos del gateway.
-- **El calibre y el número de polos no se publican.** Solo llega un código de modelo (por ejemplo, `01040333`) cuya equivalencia no está documentada.
+- **El nombre comercial no se publica, solo un código de modelo.** En los códigos `010403XX` (y `010407XX`) se pueden deducir el producto, los polos y el calibre; la serie comercial (40ZT, 80ZT…) solo se conoce en los códigos verificados. `01040372` es NB2LE-40ZT C16 y `01040373`, C20.
 
 ## 3. Arquitectura
 
@@ -61,7 +61,7 @@ NB2 ──RS-485── SMG-WSR/ESR ──MQTT── broker ── integración m
 | `event` | Disparo, con su causa |
 | `button` | Identificar (LED), sincronizar hora |
 
-Fases B y C solo en trifásicos. Reactiva, aparente, fuga, y potencia y factor de potencia por fase, desactivados por defecto. En el gateway: versión, reinicio e intervalo de lectura.
+Fases B y C solo en trifásicos. La corriente de fuga y los disparos por fuga se activan por defecto en los NB2LE reconocidos, no se crean en los NB2 sin diferencial y quedan desactivados en códigos de modelo desconocidos. Reactiva, aparente, potencia y factor de potencia por fase quedan desactivados por defecto. En el gateway: versión, IP, reinicio, búsqueda de interruptores, modo de red (SMG-WL1SR), intervalo de envío y horarios.
 
 ### Reglas de seguridad
 
@@ -72,35 +72,37 @@ Fases B y C solo en trifásicos. Reactiva, aparente, fuga, y potencia y factor d
 5. **En modo MANUAL** el equipo anula el control remoto: la orden se rechaza y se explica por qué.
 6. **Credenciales**: el protocolo permite leer por MQTT la contraseña del Wi-Fi y la del broker. No se piden nunca, se ocultan en los diagnósticos y se recomienda un usuario MQTT propio por gateway con permisos solo sobre `dev/gw/{did}/#`. La documentación no menciona TLS.
 
-## 4. Dudas que resolver con un equipo real
+## 4. Dudas y resultados con un equipo real
 
-| Tema | Qué dice la documentación | Plan |
+Comprobado el 1 de enero de 2027 con un SMG-WL1SR (firmware V1.5.3) y dos NB2LE-40ZT (C16 y C20, firmware V1.23). El detalle de las pruebas está en el README.
+
+| Tema | Qué decía la documentación | Resultado |
 |---|---|---|
-| Raíz JSON de `point/report` | `point` en la tabla V1.9, `report` en una captura real | Aceptar ambas |
-| Escala de los valores | No está claro si llegan en bruto o convertidos (la integración lo detecta), y la potencia aparece como 0,1 W y como 0,01 W | Comparar con una carga conocida |
-| Signo de la potencia total | Sin signo en el gateway, con signo en el NB2 | Reinterpretarlo: afecta a circuitos con solar |
-| Ciclo de medidas | 1 min o 5 min según el documento | Leer `general_cycle` |
+| Raíz JSON de `point/report` | `point` en la tabla V1.9, `report` en una captura real | Resuelto: el gateway real envía `report`; se aceptan ambas raíces |
+| Escala de los valores | No está claro si llegan en bruto o convertidos (la integración lo detecta), y la potencia aparece como 0,1 W y como 0,01 W | Parcial: el gateway real envía los valores ya convertidos; falta comparar con un medidor externo y una carga grande |
+| Signo de la potencia total | Sin signo en el gateway, con signo en el NB2 | Implementado para valores sin signo; falta probar con exportación solar real |
+| Ciclo de medidas | 1 min o 5 min según el documento | Resuelto: `general_cycle` está en minutos; se leyó 5 y se probó el cambio a 1 con reinicio |
 | `RemoteLock` | El documento del NB2 marca ese bit como reservado | Resuelto: el gateway siempre envía 0. Se lee el bit 5 del registro 0x0020 por RS-485 |
-| Códigos de modelo | Sin tabla publicada | Pedirla a Chint o detectar fases por las tensiones |
-| Códigos de fallo | Falta la pérdida de tensión | Tratar los desconocidos sin romper |
-| Reloj | Las capturas muestran eventos del año 2000 | Sincronizar la hora al dar de alta. De fábrica usa la hora de China; se convierte con `time_zone` |
+| Códigos de modelo | Sin tabla publicada | Resuelto: `010403XX` indica producto y calibre; `72` es NB2LE-40ZT C16 y `73`, C20 |
+| Códigos de fallo | Falta la pérdida de tensión | Parcial: la fuga llega como código 5 y se traduce; los códigos desconocidos no rompen. Faltan disparos reales de otros tipos |
+| Reloj | Las capturas muestran eventos del año 2000 | Resuelto: se sincroniza al dar de alta; los eventos reales se convierten con `time_zone` (UTC+1 comprobado) |
 
 ## 5. Calidad
 
 Objetivo: cumplir las reglas **Gold** de la escala de calidad de HA (descubrimiento, diagnósticos, reconfiguración, traducciones, avisos de reparación, altas y bajas dinámicas) y tipado estricto. Las integraciones personalizadas no reciben nivel oficial, pero facilita pasar al core.
 
-- Pruebas con JSON reales grabados en la fase 0, más los ejemplos de Chint.
+- Pruebas automáticas con un gateway simulado que reproduce el comportamiento real, incluidos los códigos y respuestas de los equipos reales, más los ejemplos de Chint.
 - CI con `hassfest`, validación de HACS, `ruff`, `mypy` y `pytest`.
 - Textos en español e inglés.
 
 ## 6. Fases
 
-| Fase | Contenido | Terminada cuando |
-|---|---|---|
-| 0. Validación | Script que graba el tráfico MQTT y resuelve la sección 4 | Cada fila tiene respuesta |
-| 1. Núcleo | Protocolo, alta, `switch`, `lock`, sensores | Un WSR o ESR funciona de principio a fin |
-| 2. Completar | Eventos, botones, diagnósticos, reparaciones, altas y bajas dinámicas | Reglas Gold cubiertas |
-| 3. Publicación | Documentación y Marketplace | Instalable desde el Marketplace |
+| Fase | Contenido | Terminada cuando | Estado |
+|---|---|---|---|
+| 0. Validación | Script que graba el tráfico MQTT y resuelve la sección 4 | Cada fila tiene respuesta | Parcial: quedan comprobaciones de campo en el README |
+| 1. Núcleo | Protocolo, alta, `switch`, `lock`, sensores | Un WSR o ESR funciona de principio a fin | Terminada y probada con SMG-WL1SR y dos NB2LE-40ZT |
+| 2. Completar | Eventos, botones, diagnósticos, reparaciones, altas y bajas dinámicas | Reglas Gold cubiertas | Terminada; sin certificación oficial por ser integración personalizada |
+| 3. Publicación | Documentación y Marketplace | Instalable desde el Marketplace | Terminada; versión 0.5.0 publicada en GitHub |
 
 ## Fuentes
 

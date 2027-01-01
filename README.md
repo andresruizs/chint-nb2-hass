@@ -2,7 +2,7 @@
 
 Integración local para los interruptores inteligentes CHINT NB2 y NB2LE-ZT conectados a un gateway **SMG-WSR**, **SMG-ESR** o **SMG-WL1SR Open Protocol**. Funciona por MQTT con tu propio broker, sin nube.
 
-> **Versión beta.** El protocolo está comprobado con un SMG-WSR, un SMG-WL1SR y dos NB2 reales, pero esta integración solo se ha probado con un gateway simulado. Antes de confiar en ella, revisa la [lista de comprobación](#comprobación-con-equipos-reales).
+> **Versión beta.** Probada con un SMG-WL1SR (firmware V1.5.3) y dos NB2LE-40ZT reales (C16 y C20, firmware V1.23), además de con el gateway simulado. Antes de confiar en ella, revisa la [lista de comprobación](#comprobación-con-equipos-reales).
 >
 > No es un producto oficial de CHINT ni sustituye a las protecciones o a los procedimientos de seguridad eléctrica.
 
@@ -56,7 +56,7 @@ Del gateway: reiniciarlo, buscar interruptores nuevos, ver su IP y cambiar cada 
 
 En el SMG-WL1SR, además, el **modo de red**: wifi con 4G de respaldo, solo wifi o solo 4G. Después de cambiarlo, reinicia el gateway. Con el broker en tu red local, el 4G no sirve de respaldo, porque el gateway no llega a él desde fuera. Por eso **Solo 4G** se rechaza en ese caso.
 
-Vienen desactivadas la corriente de fuga y los disparos por fuga, porque el gateway no indica qué modelos tienen diferencial y los demás siempre marcan cero. **Actívalas en los NB2LE.** También la potencia reactiva y aparente, y la potencia y el factor de potencia por fase.
+La integración deduce del código de modelo si el interruptor es NB2LE y su calibre: en los NB2LE activa por defecto la corriente de fuga y los disparos por fuga, y el dispositivo muestra su modelo (por ejemplo, **NB2LE-40ZT C16**). En los NB2 sin diferencial no aparecen. En códigos de modelo desconocidos aparecen desactivadas por si acaso; actívalas si tu interruptor tiene diferencial. Si ya tenías estas entidades creadas y desactivadas de una versión anterior, actívalas una vez a mano. También vienen desactivadas la potencia reactiva y aparente, y la potencia y el factor de potencia por fase.
 
 Los disparos y los cambios de estado llegan al momento. Las medidas se leen cada 30 segundos; puedes cambiarlo en las opciones de la integración.
 
@@ -114,7 +114,7 @@ actions:
 
 - Un gateway solo admite un broker. Para usarlo también con otra plataforma necesitas un puente entre brokers.
 - No se pueden ver ni cambiar los umbrales de protección, ni lanzar el test de fuga: no están entre los datos que publica el gateway.
-- El calibre del interruptor no se muestra, porque el gateway solo da un código de modelo.
+- El modelo y el calibre se deducen del código de modelo. En los modelos verificados se muestra el nombre completo (por ejemplo, NB2LE-40ZT C16); en otros códigos se muestra el producto y el calibre si se reconocen, o solo NB2 si el código no está documentado.
 - Hasta 16 interruptores por gateway, según el manual.
 
 ## Problemas frecuentes
@@ -134,14 +134,15 @@ Para informar de un error, adjunta los diagnósticos de la integración. No incl
 La documentación de CHINT es ambigua en estos puntos. Compruébalos primero **con un circuito sin cargas críticas**:
 
 - [ ] La tensión, la corriente y la potencia coinciden con las de un medidor. La integración detecta si el gateway envía los valores en bruto o ya convertidos, pero conviene confirmarlo.
-- [ ] Abrir y cerrar funciona sin desbloquear antes.
+- [x] Abrir y cerrar funciona sin desbloquear antes.
 - [ ] Al bloquear, el estado pasa a bloqueado y el interruptor no se puede cerrar. El gateway siempre dice que está desbloqueado, así que la integración lo pregunta al propio interruptor.
-- [ ] La hora de los eventos es correcta.
+- [x] La hora de los eventos es correcta.
 - [ ] Tras un disparo, el evento muestra la tensión y la corriente de ese momento.
 - [ ] **Buscar interruptores** añade un interruptor nuevo.
 - [ ] Un horario se ejecuta a su hora con Home Assistant apagado, también el de encendido, que no desbloquea antes.
-- [ ] En el SMG-WL1SR, el cambio de **Modo de red** se aplica al reiniciar.
+- [x] En el SMG-WL1SR, el cambio de **Modo de red** se aplica al reiniciar.
 - [ ] Al pulsar el botón de test de un NB2LE se genera el evento de disparo.
+- [x] En los NB2LE reconocidos, el modelo y el calibre se muestran y las entidades de fuga están activadas por defecto.
 - [ ] Tras un disparo, **Fallo activo** y **Última maniobra** muestran la misma causa. El rearme automático depende de las dos.
 - [ ] En circuitos con solar, la potencia exportada sale negativa.
 

@@ -2,11 +2,58 @@
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+import re
 from typing import Any, Final, Self
 
 from .const import SCALE_FACTORS, ChangeCause, EventCause, Fault, Point
 
 type PointValue = float | int | str | None
+
+# In model codes 010403XX (and 010407XX) the two hex digits after the prefix
+# identify the product and the rated current. Checked on two real NB2LE-40ZT.
+_MODEL_CODE: Final = re.compile(r"^01040[37]([0-9a-f])([0-9a-f])$", re.IGNORECASE)
+_MODEL_PRODUCTS: Final[dict[str, tuple[str, bool]]] = {
+    "0": ("NB2", False),
+    "1": ("NB2LE", True),
+    "2": ("NB2", False),
+    "3": ("NB2LE", True),
+    "4": ("NB2", False),
+    "5": ("NB2LE", True),
+    "7": ("NB2LE", True),
+}
+_RATED_CURRENTS: Final = (6, 10, 16, 20, 25, 32, 40, 50, 63, 80)
+# Only the exact model names verified with real hardware. Other codes still
+# tell the product and the rating, but not the series (40ZT, 80ZT...).
+_KNOWN_MODEL_NAMES: Final = {
+    "01040372": "NB2LE-40ZT C16",
+    "01040373": "NB2LE-40ZT C20",
+}
+_UNKNOWN_MODEL: Final = "NB2"
+
+
+@dataclass(frozen=True, slots=True)
+class ModelInfo:
+    """Product information encoded in the model code of a breaker."""
+
+    name: str
+    residual: bool | None
+    rated_current: int | None
+
+
+def parse_model(code: str | None) -> ModelInfo:
+    """Return the product and rating of a model code, if known."""
+    if not code or (match := _MODEL_CODE.fullmatch(code)) is None:
+        return ModelInfo(_UNKNOWN_MODEL, None, None)
+    if (product := _MODEL_PRODUCTS.get(match[1].lower())) is None:
+        return ModelInfo(_UNKNOWN_MODEL, None, None)
+    base, residual = product
+    index = int(match[2], 16)
+    rated = _RATED_CURRENTS[index] if index < len(_RATED_CURRENTS) else None
+    name = _KNOWN_MODEL_NAMES.get(code.upper())
+    if name is None:
+        name = f"{base} C{rated}" if rated is not None else base
+    return ModelInfo(name, residual, rated)
+
 
 # "Pt" is declared as u32 in the point table while the register is signed, so
 # exported power would show up as a huge positive value.
@@ -168,6 +215,27 @@ class Breaker:
             hardware=data.get("hver"),
             port=SerialPort.from_payload(data.get("modbus")),
         )
+
+    @property
+    def model_info(self) -> ModelInfo:
+        """Return what the model code says about this breaker."""
+        return parse_model(self.model)
+
+    @property
+    def model_name(self) -> str:
+        """Return the model to show in Home Assistant."""
+        return self.model_info.name
+
+    @property
+    def residual(self) -> bool | None:
+        """Return if the breaker has residual current protection, if known."""
+        if (residual := self.model_info.residual) is not None:
+            return residual
+        for point in (Point.LEAKAGE_CURRENT, Point.LEAKAGE_TRIPS):
+            value = self.number(point)
+            if value is not None and value > 0:
+                return True
+        return None
 
     def apply(self, update: DeviceUpdate) -> None:
         """Merge the values of an update.

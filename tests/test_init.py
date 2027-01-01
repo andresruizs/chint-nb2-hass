@@ -7,7 +7,11 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers import device_registry as dr, issue_registry as ir
+from homeassistant.helpers import (
+    device_registry as dr,
+    entity_registry as er,
+    issue_registry as ir,
+)
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
 import pytest
@@ -54,7 +58,10 @@ async def test_devices(
     assert devices.keys() == {GATEWAY, SINGLE_PHASE, THREE_PHASE}
     assert devices[GATEWAY].sw_version == "V1.3.0"
     assert devices[SINGLE_PHASE].via_device_id == devices[GATEWAY].id
-    assert devices[SINGLE_PHASE].model_id == "01040333"
+    assert devices[SINGLE_PHASE].model == "NB2LE-40ZT C16"
+    assert devices[SINGLE_PHASE].model_id == "01040372"
+    assert devices[THREE_PHASE].model == "NB2 C63"
+    assert devices[THREE_PHASE].model_id == "01040348"
 
 
 async def test_clock_is_set_and_secrets_are_never_read(
@@ -168,6 +175,30 @@ async def test_only_points_in_use_are_polled(
     }
     assert {"swStat", "error", "Ua", "Ub", "Pt", "elec"} <= keys
     assert not keys & {"Id", "Qt", "Pa"}
+    single = {
+        key for serial, batch in gateway.read if serial == SINGLE_PHASE for key in batch
+    }
+    assert {"Id", "LeakLife"} <= single
+
+
+async def test_unknown_model_leakage_disabled_by_default(
+    hass: HomeAssistant,
+    gateway: FakeGateway,
+    config_entry: MockConfigEntry,
+    entity_registry: er.EntityRegistry,
+) -> None:
+    """Unknown models still offer leakage, but disabled until checked."""
+    unknown = "01040399221204000088"
+    gateway.breakers[unknown] = dict(SINGLE_PHASE_VALUES)
+    gateway.registered.append(unknown)
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    for key in ("leakage_current", "leakage_trips"):
+        entity_id = f"sensor.nb2_000088_{key}"
+        entry = entity_registry.async_get(entity_id)
+        assert entry is not None
+        assert entry.disabled_by is er.RegistryEntryDisabler.INTEGRATION
+        assert hass.states.get(entity_id) is None
 
 
 async def test_breaker_added_and_removed(
@@ -179,7 +210,7 @@ async def test_breaker_added_and_removed(
 ) -> None:
     """New breakers appear by themselves and old ones can be deleted."""
     assert await async_setup_component(hass, "config", {})
-    new = "01040333221204000077"
+    new = "01040372221204000077"
     gateway.breakers[new] = dict(SINGLE_PHASE_VALUES)
     gateway.registered.append(new)
     gateway.report(new, swStat=1)
@@ -210,7 +241,7 @@ async def test_more_breakers_than_a_page(
     hass: HomeAssistant, gateway: FakeGateway, config_entry: MockConfigEntry
 ) -> None:
     """The whole list of breakers is read."""
-    gateway.registered = [f"010403332212040000{i:02}" for i in range(16)]
+    gateway.registered = [f"010403722212040000{i:02}" for i in range(16)]
     gateway.breakers = {s: dict(SINGLE_PHASE_VALUES) for s in gateway.registered}
     assert await hass.config_entries.async_setup(config_entry.entry_id)
     await hass.async_block_till_done()

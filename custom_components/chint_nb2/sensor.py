@@ -188,12 +188,14 @@ SENSORS = (
     _phase_power_factor(1, Point.POWER_FACTOR_A),
     _phase_power_factor(2, Point.POWER_FACTOR_B),
     _phase_power_factor(3, Point.POWER_FACTOR_C),
-    # The gateway does not tell which breakers have residual current protection,
-    # and the rest always report zero. Hence leakage is disabled by default.
+    # Known NB2 models without residual current protection do not report these
+    # points. Recognised NB2LE models enable them by default; unknown models
+    # keep them disabled until the user checks the breaker.
     ChintSensorDescription(
         key="leakage_current",
         translation_key="leakage_current",
         points=(Point.LEAKAGE_CURRENT,),
+        residual_only=True,
         device_class=SensorDeviceClass.CURRENT,
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement=UnitOfElectricCurrent.MILLIAMPERE,
@@ -287,6 +289,7 @@ SENSORS = (
         key="leakage_trips",
         translation_key="leakage_trips",
         points=(Point.LEAKAGE_TRIPS,),
+        residual_only=True,
         state_class=SensorStateClass.TOTAL_INCREASING,
         entity_category=EntityCategory.DIAGNOSTIC,
         entity_registry_enabled_default=False,
@@ -338,6 +341,8 @@ class BreakerSensor(BreakerEntity, SensorEntity):
         super().__init__(coordinator, breaker, description)
         if breaker.three_phase and description.three_phase_translation_key:
             self._attr_translation_key = description.three_phase_translation_key
+        if description.residual_only and breaker.residual is True:
+            self._attr_entity_registry_enabled_default = True
 
     @property
     @override

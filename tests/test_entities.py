@@ -77,7 +77,31 @@ async def test_unsupported_entities_are_not_created(
         if entry.unique_id.startswith(SINGLE_PHASE)
     }
     assert "voltage_l1" in keys
+    assert {"leakage_current", "leakage_trips"} <= keys
     assert not keys & {"voltage_l2", "power_l1", "last_change", "reactive_power"}
+
+
+async def test_nb2le_leakage_sensors(
+    hass: HomeAssistant,
+    setup_entry: MockConfigEntry,
+    gateway: FakeGateway,
+    entity_registry: er.EntityRegistry,
+) -> None:
+    """An NB2LE enables and reads its residual current entities."""
+    current = "sensor.nb2_000009_leakage_current"
+    trips = "sensor.nb2_000009_leakage_trips"
+    assert hass.states.get(current).state == "0"
+    assert hass.states.get(trips).state == "0"
+    gateway.report(SINGLE_PHASE, Id=12.5, LeakLife=2)
+    await hass.async_block_till_done()
+    assert hass.states.get(current).state == "12.5"
+    assert hass.states.get(trips).state == "2"
+    assert not entity_registry.async_get_entity_id(
+        "sensor", DOMAIN, f"{THREE_PHASE}_leakage_current"
+    )
+    assert not entity_registry.async_get_entity_id(
+        "sensor", DOMAIN, f"{THREE_PHASE}_leakage_trips"
+    )
 
 
 async def test_exported_power(

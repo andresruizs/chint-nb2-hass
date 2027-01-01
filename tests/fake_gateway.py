@@ -9,8 +9,8 @@ import json
 from typing import Any
 
 GATEWAY = "0107011547A400000001"
-SINGLE_PHASE = "01040333221204000009"
-THREE_PHASE = "01040339231028000109"
+SINGLE_PHASE = "01040372221204000009"  # NB2LE-40ZT C16
+THREE_PHASE = "01040348231028000109"  # NB2 (four poles), C63
 
 SINGLE_PHASE_VALUES: dict[str, Any] = {
     "error": 0,
@@ -51,7 +51,7 @@ THREE_PHASE_VALUES: dict[str, Any] = {
     "St": 1100,
     "ChangeR": 101,
     "ChangeT": "2026-12-01 10:00:00",
-    "LeakLife": 18,
+    "LeakLife": 0,
 }
 
 

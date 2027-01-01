@@ -24,10 +24,13 @@ class BreakerEntityDescription(EntityDescription):
     """Points the entity needs. The first one has to be supported by the breaker."""
 
     three_phase_only: bool = False
+    residual_only: bool = False
 
     def is_supported(self, breaker: Breaker) -> bool:
         """Return if the breaker provides the data of the entity."""
         if self.three_phase_only and not breaker.three_phase:
+            return False
+        if self.residual_only and breaker.residual is False:
             return False
         return not self.points or self.points[0] in breaker.values
 
@@ -51,7 +54,7 @@ class BreakerEntity(CoordinatorEntity[ChintCoordinator]):
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, breaker.serial)},
             manufacturer=MANUFACTURER,
-            model="NB2",
+            model=breaker.model_name,
             model_id=breaker.model,
             name=f"NB2 {breaker.serial[-6:]}",
             serial_number=breaker.serial,

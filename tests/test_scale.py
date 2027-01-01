@@ -7,7 +7,7 @@ from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.chint_nb2.gateway.models import PointScale
 
-from .fake_gateway import SINGLE_PHASE, FakeGateway, to_raw
+from .fake_gateway import SINGLE_PHASE, THREE_PHASE, FakeGateway, to_raw
 
 
 @pytest.fixture
@@ -54,7 +54,7 @@ async def test_unknown_until_a_breaker_has_voltage(
     assert hass.states.get("sensor.nb2_000009_power").state == "0"
     assert hass.states.get("sensor.nb2_000009_energy").state == "3.185"
 
-    gateway.report("01040339231028000109", Ua=22701, Fre=5001)
+    gateway.report(THREE_PHASE, Ua=22701, Fre=5001)
     gateway.report(SINGLE_PHASE, Ua=300)
     await hass.async_block_till_done()
     assert hass.states.get("sensor.nb2_000009_voltage").state == "3.0"
