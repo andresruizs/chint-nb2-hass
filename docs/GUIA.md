@@ -1,5 +1,7 @@
 # Guía de puesta en marcha
 
+[English](GUIDE.md) | **Español**
+
 Para conectar tus interruptores CHINT NB2 o NB2LE a Home Assistant sin conocimientos previos. Calcula una media hora.
 
 > Trabajar en el cuadro eléctrico es peligroso. Si los interruptores o el gateway no están instalados, encárgaselo a un electricista.
@@ -64,8 +66,8 @@ Ya está. En **Ajustes > Dispositivos y servicios > CHINT NB2** tienes cada inte
 - **Comprueba las medidas y el encendido** con un circuito sin nada importante conectado.
 - **Consumo:** en **Energía**, añade la energía de tus interruptores para ver el gasto por días.
 - **Si tienes interruptores con diferencial (NB2LE):** en los modelos reconocidos, **Corriente de fuga** y **Disparos por fuga** ya aparecen activadas. Si tu modelo no se reconoce, actívalas en la ficha de cada interruptor.
-- **Horarios:** para encender o apagar un circuito a su hora aunque Home Assistant esté apagado, [añade un horario](../README.md#horarios). Lee antes los avisos.
-- **Avisos en el móvil:** crea una automatización con el evento **Disparo**. Tienes un [ejemplo](../README.md#ejemplo-aviso-de-disparo).
+- **Horarios:** para encender o apagar un circuito a su hora aunque Home Assistant esté apagado, [añade un horario](../README.es.md#horarios). Lee antes los avisos.
+- **Avisos en el móvil:** crea una automatización con el evento **Disparo**. Tienes un [ejemplo](../README.es.md#ejemplo-aviso-de-disparo).
 
 ## Si algo no funciona
 
@@ -82,4 +84,4 @@ Mira la luz azul **IoT** del gateway:
 - **Dejó de funcionar al cabo de unos días:** puede haber cambiado la IP de Home Assistant. Resérvale una fija en tu router.
 - **Quieres empezar de cero:** mantén pulsado el botón del gateway 15 segundos. Borra toda su configuración.
 
-Hay más casos en el [README](../README.md#problemas-frecuentes). Si no lo resuelves, [cuéntanoslo](https://github.com/andresruizs/chint-nb2-hass/issues) y adjunta los diagnósticos: en la ficha del interruptor, **Descargar diagnósticos**.
+Hay más casos en el [README](../README.es.md#problemas-frecuentes). Si no lo resuelves, [cuéntanoslo](https://github.com/andresruizs/chint-nb2-hass/issues) y adjunta los diagnósticos: en la ficha del interruptor, **Descargar diagnósticos**.

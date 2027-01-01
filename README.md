@@ -1,96 +1,98 @@
-# CHINT NB2 para Home Assistant
+# CHINT NB2 for Home Assistant
 
-Integración local para los interruptores inteligentes CHINT NB2 y NB2LE-ZT conectados a un gateway **SMG-WSR**, **SMG-ESR** o **SMG-WL1SR Open Protocol**. Funciona por MQTT con tu propio broker, sin nube.
+**English** | [Español](README.es.md)
 
-> **Versión 1.0.0.** Integración no oficial de CHINT; no sustituye a las protecciones ni a los procedimientos de seguridad eléctrica.
+Local integration for CHINT NB2 and NB2LE-ZT smart circuit breakers connected to an **SMG-WSR**, **SMG-ESR** or **SMG-WL1SR Open Protocol** gateway. It works over MQTT with your own broker, no cloud.
 
-## Equipos compatibles
+> **Version 1.0.0.** Unofficial CHINT integration; it does not replace electrical protection or safety procedures.
 
-| Equipo | Compatible |
+## Supported devices
+
+| Device | Supported |
 |---|---|
-| SMG-WSR, SMG-ESR y SMG-WL1SR *Open Protocol* ("open prot" u "OP" en la referencia) | Sí |
-| NB2-40ZT, NB2-80ZT, NB2LE-40ZT, NB2LE-80ZT | Sí, a través del gateway |
-| SMG que no son *Open Protocol*, gateways Connecta | No |
-| Conexión Modbus directa, sin gateway | No |
+| SMG-WSR, SMG-ESR and SMG-WL1SR *Open Protocol* ("open prot" or "OP" in the part number) | Yes |
+| NB2-40ZT, NB2-80ZT, NB2LE-40ZT, NB2LE-80ZT | Yes, through the gateway |
+| Non-Open Protocol SMG gateways and Connecta gateways | No |
+| Direct Modbus connection, without a gateway | No |
 
-Probado con un **SMG-WL1SR** y dos **NB2LE-40ZT**. Las demás variantes Open Protocol comparten el mismo protocolo, pero no se han probado con unidades reales.
+Tested with an **SMG-WL1SR** and two **NB2LE-40ZT**. Other Open Protocol variants use the same protocol, but have not been tested with real units.
 
-## Instalación
+## Installation
 
-**¿Es tu primera vez con MQTT? Sigue la [guía paso a paso](https://github.com/andresruizs/chint-nb2-hass/blob/main/docs/GUIA.md).**
+**New to MQTT? Follow the [step-by-step guide](https://github.com/andresruizs/chint-nb2-hass/blob/main/docs/GUIDE.md).**
 
-Requisitos: Home Assistant 2026.10 o posterior (recomendado, 2026.12), la integración MQTT configurada y un broker, como Mosquitto.
+Requirements: Home Assistant 2026.10 or later (2026.12 recommended), the MQTT integration configured and a broker such as Mosquitto.
 
-1. **Instala la integración** con el Marketplace, que viene con Home Assistant desde la versión 2026.11, y reinicia Home Assistant:
+1. **Install the integration** from the Marketplace, included in Home Assistant since version 2026.11, and restart Home Assistant:
 
-   [![Abrir en el Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=andresruizs&repository=chint-nb2-hass&category=integration)
+   [![Open in Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=andresruizs&repository=chint-nb2-hass&category=integration)
 
-   Si el botón no funciona, ve a **Ajustes > Marketplace > Añadir desde enlace** y pega `https://github.com/andresruizs/chint-nb2-hass`. La primera vez tendrás que aceptar un aviso y conectar tu cuenta de GitHub.
+   If the button does not work, go to **Settings > Marketplace > Add from link** and paste `https://github.com/andresruizs/chint-nb2-hass`. The first time you will have to accept a warning and connect your GitHub account.
 
-   En Home Assistant 2026.10 usa [HACS](https://hacs.xyz): añade la misma dirección como repositorio personalizado de tipo *Integración*. También puedes copiar `custom_components/chint_nb2` en la carpeta `custom_components` de tu configuración, pero tendrás que actualizarla a mano.
-2. **Añade el gateway.** El asistente te dice qué escribir en él y lo añade cuando se conecta:
+   On Home Assistant 2026.10 use [HACS](https://hacs.xyz): add the same URL as a custom repository of type *Integration*. You can also copy `custom_components/chint_nb2` into your configuration's `custom_components` folder, but you will have to update it manually.
+2. **Add the gateway.** The wizard tells you what to enter in it and adds it when it connects:
 
-   [![Añadir CHINT NB2](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=chint_nb2)
+   [![Add CHINT NB2](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=chint_nb2)
 
-   Si el gateway ya está conectado a tu broker, aparece solo en **Ajustes > Dispositivos y servicios**, normalmente en menos de 5 minutos.
+   If the gateway is already connected to your broker, it appears on its own in **Settings > Devices & services**, usually within 5 minutes.
 
-Para quitarla, elimina la entrada en **Dispositivos y servicios** y después desinstálala en el Marketplace. El gateway seguirá enviando datos al broker hasta que cambies su configuración.
+To remove it, delete the entry in **Devices & services** and then uninstall it from the Marketplace. The gateway will keep sending data to the broker until you change its configuration.
 
-### Actualizaciones
+### Updates
 
-Las nuevas versiones aparecen en **Ajustes > Actualizaciones**. Para recibir también las betas, activa **Incluir versiones preliminares** en el menú de CHINT NB2 dentro del Marketplace.
+New versions appear in **Settings > Updates**. To receive beta versions too, enable **Include pre-release versions** in the CHINT NB2 menu inside the Marketplace.
 
-## Qué ofrece
+## Features
 
-Por cada interruptor:
+For each breaker:
 
-- **Interruptor** para abrir y cerrar.
-- **Bloqueo de mantenimiento**, que lo mantiene abierto.
-- **Medidas**: tensión, corriente, potencia, energía (válida para el panel de Energía), frecuencia y factor de potencia. En los trifásicos, tensión y corriente de cada fase.
-- **Evento de disparo** con su causa y lo que envíe el gateway del momento del salto (tensión, corriente, fuga…), para automatizaciones.
-- **Rearme automático**, opcional y desactivado por defecto. [Cómo funciona](#rearme-automático).
-- **Diagnóstico**: fallo activo, modo manual, bloqueo por tensión, último evento, última maniobra, número de maniobras y temperatura.
-- **Botones** para identificarlo (parpadea su LED) y sincronizar su reloj.
+- **Switch** to open and close.
+- **Maintenance lock**, which keeps it open.
+- **Measurements**: voltage, current, power, energy (valid for the Energy dashboard), frequency and power factor. On three-phase models, voltage and current per phase.
+- **Trip event** with its cause and whatever the gateway sends at the moment of tripping (voltage, current, leakage…), for automations.
+- **Automatic reclosing**, optional and disabled by default. [How it works](#automatic-reclosing).
+- **Diagnostics**: active fault, manual mode, voltage lockout, last event, last operation, operation count and temperature.
+- **Buttons** to identify it (its LED blinks) and synchronise its clock.
 
-Del gateway: reiniciarlo, buscar interruptores nuevos, ver su IP y cambiar cada cuánto envía medidas (se aplica al reiniciarlo). También guarda [horarios](#horarios).
+For the gateway: restart it, search for new breakers, see its IP and change how often it sends measurements (applied when it restarts). It also stores [schedules](#schedules).
 
-En el SMG-WL1SR, además, el **modo de red**: wifi con 4G de respaldo, solo wifi o solo 4G. Después de cambiarlo, reinicia el gateway. Con el broker en tu red local, el 4G no sirve de respaldo, porque el gateway no llega a él desde fuera. Por eso **Solo 4G** se rechaza en ese caso.
+On the SMG-WL1SR, also the **network mode**: Wi-Fi with 4G backup, Wi-Fi only or 4G only. Restart the gateway after changing it. With the broker on your local network, 4G cannot act as backup because the gateway cannot reach it from outside. That is why **4G only** is rejected in that case.
 
-La integración deduce del código de modelo si el interruptor es NB2LE y su calibre: en los NB2LE activa por defecto la corriente de fuga y los disparos por fuga, y el dispositivo muestra su modelo (por ejemplo, **NB2LE-40ZT C16**). En los NB2 sin diferencial no aparecen. En códigos de modelo desconocidos aparecen desactivadas por si acaso; actívalas si tu interruptor tiene diferencial. Si ya tenías estas entidades creadas y desactivadas de una versión anterior, actívalas una vez a mano. También vienen desactivadas la potencia reactiva y aparente, y la potencia y el factor de potencia por fase.
+The integration infers from the model code whether the breaker is NB2LE and its rating: on NB2LE breakers the leakage current and leakage trips are enabled by default, and the device shows its model (for example, **NB2LE-40ZT C16**). On NB2 breakers without residual current protection they do not appear. Unknown model codes show them disabled just in case; enable them if your breaker has residual current protection. If you already had these entities created and disabled from an older version, enable them once manually. Reactive and apparent power, and per-phase power and power factor, are also disabled by default.
 
-Los disparos y los cambios de estado llegan al momento. Las medidas se leen cada 30 segundos; puedes cambiarlo en las opciones de la integración.
+Trips and state changes arrive immediately. Measurements are read every 30 seconds; you can change that in the integration options.
 
-### Horarios
+### Schedules
 
-Para que un circuito se encienda o se apague a su hora **aunque Home Assistant esté apagado**. En **Ajustes > Dispositivos y servicios > CHINT NB2**, pulsa **Añadir horario**. Con Home Assistant siempre encendido, una automatización hace lo mismo y es más flexible.
+To turn a circuit on or off at a set time **even when Home Assistant is off**. In **Settings > Devices & services > CHINT NB2**, click **Add schedule**. With Home Assistant always running, an automation does the same and is more flexible.
 
-- **Cuidado al encender.** Si el interruptor salta por una avería con Home Assistant apagado, el gateway lo volverá a encender a su hora. Con Home Assistant encendido, los horarios de encendido se retiran del gateway mientras el interruptor siga saltado o bloqueado.
-- Un horario nunca desbloquea un interruptor.
-- Admite hasta 10 horarios por interruptor. Sustituyen a los que ese interruptor ya tuviera en el gateway.
-- El gateway no entiende de días de la semana ni de cambio de hora, así que la integración le envía los días concretos de las próximas cuatro semanas y los renueva. **Si Home Assistant pasa más tiempo apagado**, los horarios de días sueltos se ejecutarán en días equivocados.
-- El gateway toma la hora de internet. Sin internet, puede perderla al apagarse.
-- Al eliminar la integración se borran del gateway. Si en ese momento no está conectado, los conserva y hay que borrarlos restableciéndolo.
+- **Caution when turning on.** If the breaker trips due to a fault while Home Assistant is off, the gateway will turn it on again at the scheduled time. While Home Assistant is running, turn-on schedules are removed from the gateway while the breaker remains tripped or locked.
+- A schedule never unlocks a breaker.
+- Supports up to 10 schedules per breaker. They replace any schedules that breaker already had in the gateway.
+- The gateway does not understand weekdays or daylight saving time, so the integration sends it the specific days for the next four weeks and renews them. **If Home Assistant stays off longer**, schedules for individual days will run on the wrong days.
+- The gateway gets its time from the internet. Without internet, it may lose the time when powered off.
+- Removing the integration deletes them from the gateway. If the gateway is not connected at that moment, it keeps them and they must be deleted by resetting it.
 
-### Rearme automático
+### Automatic reclosing
 
-Si lo activas en un interruptor, la integración vuelve a cerrarlo después de algunos disparos:
+If you enable it on a breaker, the integration closes it again after some trips:
 
-- **Tres intentos como máximo**, a los 30 segundos, 1 minuto y 3 minutos de cada disparo. Si sigue disparando, se queda abierto y aparece un aviso en **Ajustes > Reparaciones**.
-- **La cuenta empieza de cero** tras 10 minutos cerrado sin disparar, o cuando lo cierras desde Home Assistant.
-- **Solo rearma** tras sobretensión, subtensión, sobrecarga, sobretemperatura, fallo de fase o frecuencia fuera de rango.
-- **Nunca rearma** tras una fuga, un cortocircuito, un test, una apertura voluntaria o una causa desconocida, ni si está bloqueado o en modo manual.
-- **Tampoco rearma** si ya estaba abierto cuando arrancó Home Assistant.
+- **Three attempts maximum**, after 30 seconds, 1 minute and 3 minutes from each trip. If it keeps tripping, it stays open and a repair notice appears in **Settings > Repairs**.
+- **The count resets** after 10 minutes closed without tripping, or when you close it from Home Assistant.
+- **Only recloses** after overvoltage, undervoltage, overload, overtemperature, phase failure or out-of-range frequency.
+- **Never recloses** after leakage, short circuit, test, voluntary opening or an unknown cause, nor if it is locked or in manual mode.
+- **Does not reclose either** if it was already open when Home Assistant started.
 
-Solo aparece en los interruptores que registran la causa de su última maniobra, porque en los demás un cortocircuito podría pasar inadvertido. Los NB2LE-40ZT probados no publican `ChangeR`/`ChangeT`, así que no ofrecen esta entidad. Necesita que Home Assistant y el broker estén funcionando.
+It only appears on breakers that record the cause of their last operation, because on the others a short circuit could go unnoticed. The tested NB2LE-40ZT breakers do not publish `ChangeR`/`ChangeT`, so they do not offer this entity. It needs Home Assistant and the broker to be running.
 
-> Actívalo solo donde un cierre inesperado no sea peligroso. No lo uses en circuitos con máquinas, ni en ninguno en el que alguien pueda estar trabajando.
+> Enable it only where an unexpected closing is not dangerous. Do not use it on circuits with machinery, or on any circuit where someone may be working.
 
-### Ejemplo: aviso de disparo
+### Example: trip notification
 
 ```yaml
 triggers:
   - trigger: state
-    entity_id: event.nb2_000009_disparo
+    entity_id: event.nb2_000009_trip
     not_from: unavailable
 conditions:
   - condition: template
@@ -98,51 +100,51 @@ conditions:
 actions:
   - action: notify.notify
     data:
-      message: "Ha saltado un interruptor: {{ trigger.to_state.attributes.event_type }}"
+      message: "A breaker tripped: {{ trigger.to_state.attributes.event_type }}"
 ```
 
-## Seguridad
+## Security
 
-- **Nunca desbloquea un interruptor por su cuenta.** Si está bloqueado, o no se puede leer el bloqueo, la orden de cerrar falla. Hay que desbloquearlo expresamente.
-- **Solo bloquea un interruptor ya abierto**, para que bloquear no corte la corriente.
-- **Lee el estado antes de cada maniobra** y espera a que el interruptor confirme el cambio. Si no lo confirma, la acción da error.
-- **No cierra nada por su cuenta**, salvo que actives el [rearme automático](#rearme-automático) o crees [horarios](#horarios) de encendido.
-- El bloqueo remoto **no sustituye** a un bloqueo físico para trabajar en un circuito.
-- **Usa un usuario MQTT exclusivo** para el gateway, con permisos solo sobre `dev/gw/<número de serie>/#`. Quien pueda escribir ahí puede maniobrar los interruptores y leer la contraseña del wifi. La documentación del gateway no menciona cifrado TLS, así que no expongas el broker a internet.
+- **Never unlocks a breaker on its own.** If it is locked, or its lock cannot be read, the close command fails. It must be explicitly unlocked.
+- **Only locks a breaker that is already open**, so locking does not cut power.
+- **Reads the state before every operation** and waits for the breaker to confirm the change. If it does not confirm, the action fails.
+- **Does not close anything on its own**, unless you enable [automatic reclosing](#automatic-reclosing) or create turn-on [schedules](#schedules).
+- Remote locking **does not replace** a physical lock when working on a circuit.
+- **Use a dedicated MQTT user** for the gateway, with permissions only on `dev/gw/<serial>/#`. Anyone able to write there can operate the breakers and read the Wi-Fi password. The gateway documentation does not mention TLS encryption, so do not expose the broker to the internet.
 
-## Limitaciones
+## Limitations
 
-- Un gateway solo admite un broker. Para usarlo también con otra plataforma necesitas un puente entre brokers.
-- No se pueden ver ni cambiar los umbrales de protección, ni lanzar el test de fuga: no están entre los datos que publica el gateway.
-- El modelo y el calibre se deducen del código de modelo. En los modelos verificados se muestra el nombre completo (por ejemplo, NB2LE-40ZT C16); en otros códigos se muestra el producto y el calibre si se reconocen, o solo NB2 si el código no está documentado.
-- Los NB2LE-40ZT no publican `ChangeR`/`ChangeT`, así que no tienen entidad de última maniobra ni de rearme automático.
-- En el disparo con el botón TEST de un NB2LE-40ZT, el gateway envía la corriente de fuga (unos 50 mA), pero la tensión, corriente y frecuencia del evento llegan a 0.
-- La potencia exportada negativa y el modo 4G real con un broker en la nube no están comprobados con instalación real.
-- Hasta 16 interruptores por gateway, según el manual.
+- A gateway only supports one broker. To use it with another platform too you need a broker bridge.
+- Protection thresholds cannot be viewed or changed, nor can the leakage test be triggered: they are not among the data published by the gateway.
+- Model and rating are inferred from the model code. Verified models show their full name (for example, NB2LE-40ZT C16); other codes show the product and rating if recognised, or just NB2 if the code is undocumented.
+- NB2LE-40ZT breakers do not publish `ChangeR`/`ChangeT`, so they have no last operation or automatic reclosing entity.
+- When tripping with the TEST button on an NB2LE-40ZT, the gateway sends the leakage current (about 50 mA), but the event's voltage, current and frequency arrive as 0.
+- Negative exported power and real 4G mode with a cloud broker have not been tested in a real installation.
+- Up to 16 breakers per gateway, according to the manual.
 
-## Problemas frecuentes
+## Troubleshooting
 
-| Síntoma | Qué revisar |
+| Symptom | What to check |
 |---|---|
-| El gateway no aparece o no responde | Que use el mismo broker que Home Assistant. Su LED IoT parpadea despacio cuando está conectado |
-| "No tiene interruptores" | El cable de comunicación, y pulsa **Buscar interruptores** en la ficha del gateway |
-| "Está en modo manual" | El selector MAN/AUTO del interruptor |
-| Tensión, corriente o potencia desconocidas | Algún interruptor tiene que tener tensión para saber en qué unidad envía los valores el gateway |
-| Horas de los eventos desconocidas o desplazadas | Pulsa **Sincronizar reloj**. Si has cambiado la zona horaria del gateway, reinícialo y recarga la integración |
+| The gateway does not appear or does not respond | It must use the same broker as Home Assistant. Its IoT LED blinks slowly when connected |
+| "No breakers" | The communication cable, and press **Search for breakers** on the gateway page |
+| "Manual mode" | The breaker's MAN/AUTO selector |
+| Voltage, current or power unknown | At least one breaker needs voltage so the integration can tell in which unit the gateway sends values |
+| Event times unknown or shifted | Press **Synchronise clock**. If you changed the gateway time zone, restart it and reload the integration |
 
-Para informar de un error, adjunta los diagnósticos de la integración. No incluyen números de serie ni contraseñas.
+To report an error, attach the integration diagnostics. They do not include serial numbers or passwords.
 
-## Desarrollo
+## Development
 
-Las pruebas necesitan Linux (o WSL/Docker) y Python 3.14:
+Tests need Linux (or WSL/Docker) and Python 3.14:
 
 ```bash
 pip install -r requirements_test.txt
 ruff check . && ruff format --check . && mypy && pytest
 ```
 
-El protocolo está en `custom_components/chint_nb2/gateway`, que no depende de Home Assistant.
+The protocol lives in `custom_components/chint_nb2/gateway`, which does not depend on Home Assistant.
 
-## Licencia
+## License
 
-El código tiene licencia [MIT](LICENSE). La marca y el logotipo de CHINT pertenecen a su titular, se usan con su permiso y no están incluidos en esa licencia.
+The code is licensed under [MIT](LICENSE). The CHINT brand and logo belong to their owner, are used with permission and are not included in that license.
