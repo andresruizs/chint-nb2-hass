@@ -122,7 +122,10 @@ class FakeGateway:
             self.rule_requests.append((action, rule["did"]))
             if self.keeps_rules:
                 status = self._rule(action, rule)
-                answer = {"did": rule["did"], "status": status}
+                # Real firmware omits did in the answer to a single addition.
+                answer = {"status": status}
+                if action == "rule/del":
+                    answer = {"did": rule["did"], "status": status}
                 self._answer(action, data, {"rule": {"rules": [answer]}})
         elif action == "list/add":
             assert data["list"] == {"act": "auto"}

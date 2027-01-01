@@ -316,10 +316,16 @@ def _rule_status(data: dict[str, Any], serial: str) -> Any:
     """Return what the gateway did with the schedules of a breaker."""
     content = data.get("rule")
     rules = content.get("rules") if isinstance(content, dict) else None
-    if isinstance(rules, list):
-        for item in rules:
-            if isinstance(item, dict) and item.get("did") == serial:
-                return item.get("status")
+    if not isinstance(rules, list):
+        return None
+    for item in rules:
+        if isinstance(item, dict) and item.get("did") == serial:
+            return item.get("status")
+    # Firmware V1.5.3 omits did in the answer to a single rule addition.
+    if len(rules) == 1:
+        item = rules[0]
+        if isinstance(item, dict) and "did" not in item:
+            return item.get("status")
     return None
 
 

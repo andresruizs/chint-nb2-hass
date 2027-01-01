@@ -2,7 +2,7 @@
 
 Integración local para los interruptores inteligentes CHINT NB2 y NB2LE-ZT conectados a un gateway **SMG-WSR**, **SMG-ESR** o **SMG-WL1SR Open Protocol**. Funciona por MQTT con tu propio broker, sin nube.
 
-> **Versión beta.** Probada con un SMG-WL1SR (firmware V1.5.3) y dos NB2LE-40ZT reales (C16 y C20, firmware V1.23), además de con el gateway simulado. Antes de confiar en ella, revisa la [lista de comprobación](#comprobación-con-equipos-reales).
+> **Versión 1.0.0.** Probada con un SMG-WL1SR (firmware V1.5.3) y dos NB2LE-40ZT reales (C16 y C20, firmware V1.23), además de con el gateway simulado. Antes de confiar en ella, revisa la [lista de comprobación](#comprobación-con-equipos-reales).
 >
 > No es un producto oficial de CHINT ni sustituye a las protecciones o a los procedimientos de seguridad eléctrica.
 
@@ -14,6 +14,8 @@ Integración local para los interruptores inteligentes CHINT NB2 y NB2LE-ZT cone
 | NB2-40ZT, NB2-80ZT, NB2LE-40ZT, NB2LE-80ZT | Sí, a través del gateway |
 | SMG que no son *Open Protocol*, gateways Connecta | No |
 | Conexión Modbus directa, sin gateway | No |
+
+La prueba con hardware real se ha hecho con un **SMG-WL1SR** y dos **NB2LE-40ZT**. Los SMG-WSR y SMG-ESR usan el mismo protocolo MQTT Open Protocol, pero no se han probado con unidades reales; el resto de modelos de la tabla tampoco.
 
 ## Instalación
 
@@ -47,7 +49,7 @@ Por cada interruptor:
 - **Interruptor** para abrir y cerrar.
 - **Bloqueo de mantenimiento**, que lo mantiene abierto.
 - **Medidas**: tensión, corriente, potencia, energía (válida para el panel de Energía), frecuencia y factor de potencia. En los trifásicos, tensión y corriente de cada fase.
-- **Evento de disparo** con su causa y lo que medía el interruptor al saltar (tensión, corriente, fuga…), para automatizaciones.
+- **Evento de disparo** con su causa y lo que envíe el gateway del momento del salto (tensión, corriente, fuga…), para automatizaciones.
 - **Rearme automático**, opcional y desactivado por defecto. [Cómo funciona](#rearme-automático).
 - **Diagnóstico**: fallo activo, modo manual, bloqueo por tensión, último evento, última maniobra, número de maniobras y temperatura.
 - **Botones** para identificarlo (parpadea su LED) y sincronizar su reloj.
@@ -81,7 +83,7 @@ Si lo activas en un interruptor, la integración vuelve a cerrarlo después de a
 - **Nunca rearma** tras una fuga, un cortocircuito, un test, una apertura voluntaria o una causa desconocida, ni si está bloqueado o en modo manual.
 - **Tampoco rearma** si ya estaba abierto cuando arrancó Home Assistant.
 
-Solo aparece en los interruptores que registran la causa de su última maniobra, porque en los demás un cortocircuito podría pasar inadvertido. Necesita que Home Assistant y el broker estén funcionando.
+Solo aparece en los interruptores que registran la causa de su última maniobra, porque en los demás un cortocircuito podría pasar inadvertido. Los NB2LE-40ZT probados no publican `ChangeR`/`ChangeT`, así que no ofrecen esta entidad. Necesita que Home Assistant y el broker estén funcionando.
 
 > Actívalo solo donde un cierre inesperado no sea peligroso. No lo uses en circuitos con máquinas, ni en ninguno en el que alguien pueda estar trabajando.
 
@@ -115,6 +117,10 @@ actions:
 - Un gateway solo admite un broker. Para usarlo también con otra plataforma necesitas un puente entre brokers.
 - No se pueden ver ni cambiar los umbrales de protección, ni lanzar el test de fuga: no están entre los datos que publica el gateway.
 - El modelo y el calibre se deducen del código de modelo. En los modelos verificados se muestra el nombre completo (por ejemplo, NB2LE-40ZT C16); en otros códigos se muestra el producto y el calibre si se reconocen, o solo NB2 si el código no está documentado.
+- Los NB2LE-40ZT probados no publican `ChangeR`/`ChangeT`, así que no tienen entidad de última maniobra ni de rearme automático.
+- En el disparo con el botón TEST de un NB2LE-40ZT, el gateway envía la corriente de fuga (unos 50 mA), pero la tensión, corriente y frecuencia del evento llegan a 0. Un disparo real por otro fallo no se ha podido provocar en las pruebas.
+- La potencia exportada negativa está implementada y cubierta por tests, pero no se ha probado con una instalación solar real.
+- El cambio de modo de red se probó con el broker local; la conexión 4G real con un broker en la nube no se ha comprobado.
 - Hasta 16 interruptores por gateway, según el manual.
 
 ## Problemas frecuentes
@@ -131,20 +137,21 @@ Para informar de un error, adjunta los diagnósticos de la integración. No incl
 
 ## Comprobación con equipos reales
 
-La documentación de CHINT es ambigua en estos puntos. Compruébalos primero **con un circuito sin cargas críticas**:
+La documentación de CHINT es ambigua en estos puntos. Compruébalos primero **con un circuito sin cargas críticas**. Estado a 1 de enero de 2027, con SMG-WL1SR V1.5.3 y dos NB2LE-40ZT C16/C20 V1.23:
 
-- [ ] La tensión, la corriente y la potencia coinciden con las de un medidor. La integración detecta si el gateway envía los valores en bruto o ya convertidos, pero conviene confirmarlo.
+- [x] La tensión, la corriente y la potencia coinciden con una carga conocida: bombilla de 12 W → 230 V, 0,086 A y 12,0–12,5 W. La integración detecta si el gateway envía los valores en bruto o ya convertidos.
 - [x] Abrir y cerrar funciona sin desbloquear antes.
-- [ ] Al bloquear, el estado pasa a bloqueado y el interruptor no se puede cerrar. El gateway siempre dice que está desbloqueado, así que la integración lo pregunta al propio interruptor.
+- [x] Al bloquear, el estado pasa a bloqueado y el interruptor no se puede cerrar, tanto desde Home Assistant como mediante una regla del gateway; tampoco se desbloquea solo. El gateway siempre dice que está desbloqueado, así que la integración lo pregunta al propio interruptor.
 - [x] La hora de los eventos es correcta.
-- [ ] Tras un disparo, el evento muestra la tensión y la corriente de ese momento.
-- [ ] **Buscar interruptores** añade un interruptor nuevo.
-- [ ] Un horario se ejecuta a su hora con Home Assistant apagado, también el de encendido, que no desbloquea antes.
+- [x] Al pulsar el botón de test de un NB2LE se genera el evento de disparo (`leakage`, 50 mA), sube el contador de fugas y el fallo desaparece al rearmar.
+- [x] Tras el disparo de test, **Fallo activo** y **Último evento** muestran la misma causa (`leakage`). Estos NB2LE no publican **Última maniobra** ni ofrecen rearme automático; esa parte queda cubierta por los tests con gateway simulado.
+- [ ] Tras un disparo real distinto del botón test, el evento muestra tensión y corriente de ese momento. En el botón test el gateway envió `EId = 50 mA` y tensión/corriente/frecuencia a 0; no se ha provocado otro tipo de disparo real.
+- [x] **Buscar interruptores** recupera un interruptor que no está en la lista del gateway: al borrar el C16 y pulsar el botón, volvió con el mismo número de serie y dirección Modbus.
+- [x] Un horario se ejecuta a su hora con Home Assistant apagado, también el de encendido, que no desbloquea antes (probado con el interruptor desbloqueado y bloqueado).
 - [x] En el SMG-WL1SR, el cambio de **Modo de red** se aplica al reiniciar.
-- [ ] Al pulsar el botón de test de un NB2LE se genera el evento de disparo.
 - [x] En los NB2LE reconocidos, el modelo y el calibre se muestran y las entidades de fuga están activadas por defecto.
-- [ ] Tras un disparo, **Fallo activo** y **Última maniobra** muestran la misma causa. El rearme automático depende de las dos.
-- [ ] En circuitos con solar, la potencia exportada sale negativa.
+- [x] Al desconectar el RS-485 de un interruptor, el gateway lo marca sin conexión, todas sus entidades pasan a `unavailable` y se recuperan solas al reconectarlo.
+- [ ] En circuitos con solar, la potencia exportada sale negativa; no se ha probado con una instalación solar real.
 
 ## Desarrollo
 

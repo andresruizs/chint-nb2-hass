@@ -2,7 +2,7 @@
 
 Fecha: 2026-12-30 (actualizado 2027-01-01). Basada inicialmente en documentación y después comprobada con hardware real.
 
-**Estado:** fases 1, 2 y 3 implementadas. Probadas con un gateway simulado y con un SMG-WL1SR y dos NB2LE-40ZT reales; quedan comprobaciones de campo pendientes en el README.
+**Estado:** fases 1, 2 y 3 implementadas. Probadas con un gateway simulado y con un SMG-WL1SR y dos NB2LE-40ZT reales; las comprobaciones de campo principales están completas y las limitaciones conocidas están anotadas en el README.
 
 ## 1. Alcance
 
@@ -79,13 +79,15 @@ Comprobado el 1 de enero de 2027 con un SMG-WL1SR (firmware V1.5.3) y dos NB2LE-
 | Tema | Qué decía la documentación | Resultado |
 |---|---|---|
 | Raíz JSON de `point/report` | `point` en la tabla V1.9, `report` en una captura real | Resuelto: el gateway real envía `report`; se aceptan ambas raíces |
-| Escala de los valores | No está claro si llegan en bruto o convertidos (la integración lo detecta), y la potencia aparece como 0,1 W y como 0,01 W | Parcial: el gateway real envía los valores ya convertidos; falta comparar con un medidor externo y una carga grande |
-| Signo de la potencia total | Sin signo en el gateway, con signo en el NB2 | Implementado para valores sin signo; falta probar con exportación solar real |
+| Escala de los valores | No está claro si llegan en bruto o convertidos (la integración lo detecta), y la potencia aparece como 0,1 W y como 0,01 W | Resuelto: el gateway real envía los valores ya convertidos y coinciden con una bombilla de 12 W (12,0–12,5 W); no se comparó con un medidor externo |
+| Signo de la potencia total | Sin signo en el gateway, con signo en el NB2 | Implementado y cubierto por tests; no se ha probado con exportación solar real |
 | Ciclo de medidas | 1 min o 5 min según el documento | Resuelto: `general_cycle` está en minutos; se leyó 5 y se probó el cambio a 1 con reinicio |
 | `RemoteLock` | El documento del NB2 marca ese bit como reservado | Resuelto: el gateway siempre envía 0. Se lee el bit 5 del registro 0x0020 por RS-485 |
 | Códigos de modelo | Sin tabla publicada | Resuelto: `010403XX` indica producto y calibre; `72` es NB2LE-40ZT C16 y `73`, C20 |
-| Códigos de fallo | Falta la pérdida de tensión | Parcial: la fuga llega como código 5 y se traduce; los códigos desconocidos no rompen. Faltan disparos reales de otros tipos |
+| Códigos de fallo | Falta la pérdida de tensión | Parcial: la fuga del botón TEST llega como código 5 y se traduce a `leakage`; los códigos desconocidos no rompen. Faltan disparos reales de otros tipos |
 | Reloj | Las capturas muestran eventos del año 2000 | Resuelto: se sincroniza al dar de alta; los eventos reales se convierten con `time_zone` (UTC+1 comprobado) |
+| Horarios | El gateway no entiende días de la semana ni cambio de hora | Resuelto: se envían días concretos de cuatro semanas y el alta de reglas se acepta aunque la respuesta no incluya `did` (firmware V1.5.3) |
+| Desconexión de un interruptor | No documentado | Resuelto: `online = 0` y entidades `unavailable`; se recupera solo al reconectar el RS-485 |
 
 ## 5. Calidad
 
@@ -102,7 +104,7 @@ Objetivo: cumplir las reglas **Gold** de la escala de calidad de HA (descubrimie
 | 0. Validación | Script que graba el tráfico MQTT y resuelve la sección 4 | Cada fila tiene respuesta | Parcial: quedan comprobaciones de campo en el README |
 | 1. Núcleo | Protocolo, alta, `switch`, `lock`, sensores | Un WSR o ESR funciona de principio a fin | Terminada y probada con SMG-WL1SR y dos NB2LE-40ZT |
 | 2. Completar | Eventos, botones, diagnósticos, reparaciones, altas y bajas dinámicas | Reglas Gold cubiertas | Terminada; sin certificación oficial por ser integración personalizada |
-| 3. Publicación | Documentación y Marketplace | Instalable desde el Marketplace | Terminada; versión 0.5.0 publicada en GitHub |
+| 3. Publicación | Documentación y Marketplace | Instalable desde el Marketplace | Terminada; versión 1.0.0 estable publicada en GitHub |
 
 ## Fuentes
 
